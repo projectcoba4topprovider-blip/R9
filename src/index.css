@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-navy-900: #002850;
+  --color-navy-800: #003B73;
+  --color-navy-700: #0A4D8C;
+  --color-emerald-brand: #00856A;
+  --color-emerald-brand-hover: #006E57;
+  --color-canvas: #F8FAFC;
+  --color-border-crisp: #E2E8F0;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: "IBM Plex Sans Thai", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background-color: #F8FAFC;
+    color: #0F172A;
+    margin: 0;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom subtle scrollbars for enterprise tables & drawers */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
