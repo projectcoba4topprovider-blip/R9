@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>สรุปเหตุการณ์ - กรมสุขภาพจิต กระทรวงสาธารณสุข</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="dashboard.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Dark Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <div class="sidebar-brand">
+          <div class="sidebar-logo" title="กระทรวงสาธารณสุข">
+            <svg viewBox="0 0 64 64" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="32" cy="32" r="30" fill="#0b5e2d" stroke="#ffffff" stroke-width="2" />
+              <circle cx="32" cy="32" r="22" stroke="#ffffff" stroke-width="1.2" opacity="0.85" />
+              <line x1="32" y1="16" x2="32" y2="48" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+              <path d="M31 20 C24 18, 18 20, 15 24 C21 25, 26 25, 31 26" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" />
+              <path d="M33 20 C40 18, 46 20, 49 24 C43 25, 38 25, 33 26" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" />
+              <path d="M27 28 C23 31, 25 35, 32 36 C39 37, 39 42, 32 45" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M37 28 C41 31, 39 35, 32 36 C25 37, 25 42, 32 45" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </div>
+          <span class="sidebar-version">V.01</span>
+        </div>
+
+        <button class="sidebar-collapse-btn" id="sidebarToggle" title="ย่อ/ขยายเมนู" aria-label="ย่อหรือขยายเมนู">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+
+        <nav class="sidebar-nav" aria-label="เมนูหลัก">
+          <button class="nav-item active" data-view="main" title="หน้าหลัก - สรุปเหตุการณ์">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z" />
+            </svg>
+            <span class="nav-label">สรุปเหตุการณ์</span>
+          </button>
+          <button class="nav-item" data-view="risk" title="ข้อมูลความเสี่ยงผู้ได้รับผลกระทบ">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+              <rect x="9" y="3" width="6" height="4" rx="1" />
+              <line x1="9" y1="12" x2="15" y2="12" />
+              <line x1="9" y1="16" x2="13" y2="16" />
+            </svg>
+            <span class="nav-label">ข้อมูลความเสี่ยง</span>
+          </button>
+          <button class="nav-item" data-view="disaster" title="ข้อมูลประเภทภัยพิบัติ">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="16" height="16" rx="2" />
+              <line x1="8" y1="9" x2="16" y2="9" />
+              <line x1="8" y1="13" x2="16" y2="13" />
+              <line x1="8" y1="17" x2="12" y2="17" />
+            </svg>
+            <span class="nav-label">ประเภทภัยพิบัติ</span>
+          </button>
+          <button class="nav-item" data-view="incident" title="ข้อมูลจำนวนเหตุการณ์">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <line x1="3.6" y1="9" x2="20.4" y2="9" />
+              <line x1="3.6" y1="15" x2="20.4" y2="15" />
+              <path d="M12 3a14 14 0 0 0 0 18" />
+              <path d="M12 3a14 14 0 0 1 0 18" />
+            </svg>
+            <span class="nav-label">จำนวนเหตุการณ์</span>
+          </button>
+          <button class="nav-item" data-view="incident" title="สถิติและกราฟ">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18" />
+              <path d="M7 15l4-4 4 3 5-6" />
+            </svg>
+            <span class="nav-label">รายงานสถิติ</span>
+          </button>
+          <button class="nav-item" title="จัดการผู้ใช้งาน">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <rect x="16" y="8" width="6" height="6" rx="1" />
+            </svg>
+            <span class="nav-label">ผู้ใช้งาน</span>
+          </button>
+          <button class="nav-item" title="ตั้งค่าระบบ">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+              <circle cx="9" cy="6" r="2" fill="#15202b" />
+              <circle cx="15" cy="12" r="2" fill="#15202b" />
+              <circle cx="10" cy="18" r="2" fill="#15202b" />
+            </svg>
+            <span class="nav-label">ตั้งค่า</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-bottom">
+        <a href="index.html" class="sidebar-avatar" title="ออกจากระบบ / กลับหน้าเข้าสู่ระบบ">
+          <span class="avatar-circle">U</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <!-- Top Header -->
+      <header class="topbar">
+        <h1 class="page-title" id="pageTitle">สรุปเหตุการณ์</h1>
+
+        <div class="topbar-actions">
+          <button class="notif-btn" id="notifBtn" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span class="notif-dot" aria-hidden="true"></span>
+          </button>
+
+          <div class="user-profile" id="userProfileMenu">
+            <div class="user-avatar">
+              <span>U</span>
+            </div>
+            <div class="user-info">
+              <span class="user-name">username</span>
+              <span class="user-role">ระดับ ผู้ดูแลระดับกรม</span>
+            </div>
+            <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+
+            <div class="profile-dropdown hidden" id="profileDropdown">
+              <a href="index.html" class="dropdown-item">ออกจากระบบ</a>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Filter Bar -->
+      <section class="filter-bar-row" aria-label="ตัวกรองข้อมูล">
+        <button class="btn-back hidden" id="backBtn" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+          <span>กลับ</span>
+        </button>
+
+        <div class="filter-card">
+          <div class="filter-group">
+            <label for="regionSelect" class="filter-label">เลือกเขตที่ต้องการ</label>
+            <select id="regionSelect" class="filter-select">
+              <option value="all">ทั้งหมด</option>
+              <option value="เขต 1">เขต 1</option>
+              <option value="เขต 2">เขต 2</option>
+              <option value="เขต 3">เขต 3</option>
+              <option value="เขต 4">เขต 4</option>
+              <option value="เขต 5">เขต 5</option>
+              <option value="เขต 6">เขต 6</option>
+              <option value="เขต 7">เขต 7</option>
+              <option value="เขต 8">เขต 8</option>
+              <option value="เขต 9">เขต 9</option>
+              <option value="เขต 10">เขต 10</option>
+              <option value="เขต 11">เขต 11</option>
+              <option value="เขต 12">เขต 12</option>
+              <option value="เขต 13">เขต 13</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <span class="filter-label">เลือกช่วงเวลา</span>
+            <div class="date-input-wrap">
+              <input type="text" id="startDate" class="filter-date" value="23 มีนาคม 2569" />
+              <svg class="calendar-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+            </div>
+            <span class="filter-to">ถึง</span>
+            <div class="date-input-wrap">
+              <input type="text" id="endDate" class="filter-date" value="23 มีนาคม 2569" />
+              <svg class="calendar-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+            </div>
+          </div>
+
+          <button type="button" id="searchBtn" class="btn-search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <span>ค้นหา</span>
+          </button>
+
+          <div class="filter-divider"></div>
+
+          <button type="button" id="refreshBtn" class="btn-outline">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10" />
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+            </svg>
+            <span>รีเฟรช</span>
+          </button>
+
+          <button type="button" id="exportBtn" class="btn-outline">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Export Data</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Content Views -->
+      <div class="dashboard-content">
+        <!-- ==================== 1. MAIN OVERVIEW VIEW ==================== -->
+        <div id="view-main" class="view-section active">
+          <!-- Row 1: Two Donut Cards -->
+          <div class="grid-2-equal">
+            <!-- Card: ข้อมูลความเสี่ยงผู้ได้รับผลกระทบ -->
+            <article class="card">
+              <div class="card-header">
+                <h2 class="card-title">ข้อมูลความเสี่ยงผู้ได้รับผลกระทบ</h2>
+                <button type="button" class="btn-see-more" data-target="risk">ดูเพิ่ม</button>
+              </div>
+              <div class="donut-card-body">
+                <div class="donut-wrap">
+                  <canvas id="mainRiskDonut"></canvas>
+                  <div class="donut-center">
+                    <span class="donut-center-label">จำนวนเคสทั้งหมด</span>
+                    <span class="donut-center-value" id="mainRiskTotal">12,325</span>
+                  </div>
+                </div>
+                <ul class="dot-legend-list">
+                  <li>
+                    <span class="legend-left"><span class="dot bg-red"></span>ความเสี่ยงสูง</span>
+                    <span class="legend-pct text-blue">64%</span>
+                  </li>
+                  <li>
+                    <span class="legend-left"><span class="dot bg-orange"></span>ความเสี่ยงปานกลาง</span>
+                    <span class="legend-pct text-blue">21%</span>
+                  </li>
+                  <li>
+                    <span class="legend-left"><span class="dot bg-green"></span>ความเสี่ยงต่ำ</span>
+                    <span class="legend-pct text-blue">11%</span>
+                  </li>
+                  <li>
+                    <span class="legend-left"><span class="dot bg-cyan"></span>ไม่ได้ประเมิน</span>
+                    <span class="legend-pct text-blue">4%</span>
+                  </li>
+                </ul>
+              </div>
+            </article>
+
+            <!-- Card: ข้อมูลประเภทภัยพิบัติ -->
+            <article class="card">
+              <div class="card-header">
+                <h2 class="card-title">ข้อมูลประเภทภัยพิบัติ</h2>
+                <button type="button" class="btn-see-more" data-target="disaster">ดูเพิ่ม</button>
+              </div>
+              <div class="donut-card-body">
+                <div class="donut-wrap">
+                  <canvas id="mainDisasterDonut"></canvas>
+                  <div class="donut-center">
+                    <span class="donut-center-label">จำนวนเคสทั้งหมด</span>
+                    <span class="donut-center-value" id="mainDisasterTotal">12,325</span>
+                  </div>
+                </div>
+                <ul class="bar-legend-list compact" id="mainDisasterLegend"></ul>
+              </div>
+            </article>
+          </div>
+
+          <!-- Row 2: 3-Column Middle Grid -->
+          <div class="grid-3-middle">
+            <!-- Card: ข้อมูลจำนวนเหตุการณ์ -->
+            <article class="card">
+              <div class="card-header">
+                <h2 class="card-title">ข้อมูลจำนวนเหตุการณ์</h2>
+                <button type="button" class="btn-see-more" data-target="incident">ดูเพิ่ม</button>
+              </div>
+              <div class="chart-box-tall">
+                <canvas id="mainIncidentHorizChart"></canvas>
+              </div>
+            </article>
+
+            <!-- Card: ข้อมูลผู้ได้รับผลกระทบ(ช่วงอายุ) -->
+            <article class="card">
+              <div class="card-header">
+                <h2 class="card-title">ข้อมูลผู้ได้รับผลกระทบ(ช่วงอายุ)</h2>
+              </div>
+              <div class="chart-box-tall">
+                <canvas id="mainAgeGroupChart"></canvas>
+              </div>
+            </article>
+
+            <!-- Right Stacked Cards -->
+            <div class="stacked-cards">
+              <article class="card mini-progress-card">
+                <h2 class="card-title mb-14">ประชากรผู้ได้รับผลกระทบ</h2>
+                <div class="progress-stat">
+                  <div class="progress-stat-row">
+                    <span>เพศชาย</span>
+                    <span class="stat-pct">(61.0%)</span>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill bg-purple" style="width: 61%;"></div>
+                  </div>
+                </div>
+                <div class="progress-stat">
+                  <div class="progress-stat-row">
+                    <span>เพศหญิง</span>
+                    <span class="stat-pct">(39.0%)</span>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill bg-pink" style="width: 39%;"></div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="card mini-progress-card">
+                <h2 class="card-title mb-14">ช่วงวัยผู้ได้รับผลกระทบ</h2>
+                <div class="progress-stat">
+                  <div class="progress-stat-row">
+                    <span>ผู้ใหญ่</span>
+                    <span class="stat-pct">(67.5%)</span>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill bg-emerald" style="width: 67.5%;"></div>
+                  </div>
+                </div>
+                <div class="progress-stat">
+                  <div class="progress-stat-row">
+                    <span>เด็ก</span>
+                    <span class="stat-pct">(32.5%)</span>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill bg-emerald" style="width: 32.5%;"></div>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Row 3: แนวโน้มผู้ได้รับผลกระทบ (Trend Chart / Table Toggle) -->
+          <article class="card table-card">
+            <div class="card-header trend-card-header mb-10">
+              <h2 class="card-title">แนวโน้มผู้ได้รับผลกระทบ</h2>
+              <div class="header-right-controls">
+                <div class="view-toggle-group" role="group" aria-label="สลับมุมมอง">
+                  <button type="button" class="view-toggle-btn active" data-mode="chart" id="modeChartBtn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 3v18h18" />
+                      <path d="M7 15l4-4 4 3 5-6" />
+                    </svg>
+                    <span>กราฟเส้นแนวโน้ม</span>
+                  </button>
+                  <button type="button" class="view-toggle-btn" data-mode="table" id="modeTableBtn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="2" />
+                      <line x1="3" y1="9" x2="21" y2="9" />
+                      <line x1="3" y1="15" x2="21" y2="15" />
+                      <line x1="9" y1="9" x2="9" y2="21" />
+                    </svg>
+                    <span>ตาราง</span>
+                  </button>
+                </div>
+                <div class="filter-group phase-chip-row">
+                  <span class="filter-label">ระยะเวลา:</span>
+                  <div class="chip-group" id="phaseChipGroup" role="group" aria-label="กรองตามระยะเวลา">
+                    <button type="button" class="chip-btn active" data-phase="all">ทั้งหมด</button>
+                    <button type="button" class="chip-btn" data-phase="phase1">ตั้งแต่เกิดเหตุ - 2 สัปดาห์</button>
+                    <button type="button" class="chip-btn" data-phase="phase2">หลังเกิดเหตุ 2 สัปดาห์ - 3 เดือน</button>
+                    <button type="button" class="chip-btn" data-phase="phase3">หลังเกิดเหตุ 3 เดือนขึ้นไป</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="trendChartContainer" class="trend-split-grid">
+              <div class="trend-left-col">
+                <h3 class="sub-panel-title">กราฟเส้นแนวโน้มผู้ได้รับผลกระทบ</h3>
+                <div class="trend-chart-wrap">
+                  <canvas id="affectedTrendChart"></canvas>
+                </div>
+              </div>
+              <div class="trend-right-col">
+                <h3 class="sub-panel-title">สัดส่วนผู้ได้รับผลกระทบ</h3>
+                <div class="trend-donut-panel">
+                  <div class="donut-wrap">
+                    <canvas id="affectedDonutChart"></canvas>
+                    <div class="donut-center">
+                      <span class="donut-center-label">ผู้ได้รับผลกระทบ</span>
+                      <span class="donut-center-value" id="affectedDonutTotal">0</span>
+                    </div>
+                  </div>
+                  <ul class="dot-legend-list" id="affectedDonutLegend"></ul>
+                </div>
+                <div class="phase-change-grid" id="phaseChangeSummary"></div>
+              </div>
+            </div>
+            <div id="overviewTableContainer" class="table-responsive hidden">
+              <table class="overview-table">
+                <thead>
+                  <tr>
+                    <th>รายการ</th>
+                    <th>เหตุการณ์</th>
+                    <th>ผู้ได้รับผลกระทบ</th>
+                    <th><span class="dot bg-red"></span> เสี่ยงสูง</th>
+                    <th><span class="dot bg-orange"></span> เสี่ยงปานกลาง</th>
+                    <th><span class="dot bg-green"></span> เสี่ยงต่ำ</th>
+                    <th>ติดตามครบ</th>
+                    <th>ติดตามไม่ครบ</th>
+                    <th>ไม่ติดตาม</th>
+                  </tr>
+                </thead>
+                <tbody id="overviewTableBody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <!-- Row 4: ตารางรายชื่อผู้ได้รับผลกระทบ + ฟิลเตอร์ -->
+          <article class="card table-card">
+            <div class="card-header people-card-header mb-12">
+              <h2 class="card-title">รายชื่อผู้ได้รับผลกระทบ</h2>
+              <div class="people-filter-bar">
+                <div class="filter-group">
+                  <label for="riskFilterSelect" class="filter-label">ระดับความเสี่ยง:</label>
+                  <select id="riskFilterSelect" class="filter-select">
+                    <option value="all">ทั้งหมด</option>
+                    <option value="เสี่ยงสูง">เสี่ยงสูง</option>
+                    <option value="เสี่ยงปานกลาง">เสี่ยงปานกลาง</option>
+                    <option value="เสี่ยงต่ำ">เสี่ยงต่ำ</option>
+                  </select>
+                </div>
+                <div class="filter-group">
+                  <label for="statusFilterSelect" class="filter-label">สถานะการติดตาม:</label>
+                  <select id="statusFilterSelect" class="filter-select">
+                    <option value="all">ทั้งหมด</option>
+                    <option value="ติดตามครบ">ติดตามครบ</option>
+                    <option value="ติดตามไม่ครบ">ติดตามไม่ครบ</option>
+                    <option value="ไม่ติดตาม">ไม่ติดตาม</option>
+                  </select>
+                </div>
+                <div class="filter-group">
+                  <label for="genderFilterSelect" class="filter-label">เพศ:</label>
+                  <select id="genderFilterSelect" class="filter-select">
+                    <option value="all">ทั้งหมด</option>
+                    <option value="ชาย">ชาย</option>
+                    <option value="หญิง">หญิง</option>
+                  </select>
+                </div>
+                <div class="filter-group">
+                  <label for="ageGroupFilterSelect" class="filter-label">ช่วงวัย:</label>
+                  <select id="ageGroupFilterSelect" class="filter-select">
+                    <option value="all">ทั้งหมด</option>
+                    <option value="เด็ก">เด็ก</option>
+                    <option value="ผู้ใหญ่">ผู้ใหญ่</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="overview-table affected-list-table">
+                <thead>
+                  <tr>
+                    <th>ลำดับ</th>
+                    <th>วันที่อัปเดต</th>
+                    <th>ชื่อ - นามสกุล</th>
+                    <th>เขต</th>
+                    <th>เพศ / ช่วงวัย</th>
+                    <th>ระยะเวลา</th>
+                    <th>ระดับความเสี่ยง</th>
+                    <th>สถานะการติดตาม</th>
+                    <th>จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="affectedPeopleTableBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+
+        <!-- ==================== 2. SUB-DETAIL: RISK VIEW ==================== -->
+        <div id="view-risk" class="view-section">
+          <!-- 5 KPI Cards -->
+          <div class="kpi-grid-5">
+            <div class="kpi-card kpi-primary">
+              <div class="kpi-info">
+                <span class="kpi-label">เหตุการณ์ทั้งหมด</span>
+                <span class="kpi-value">12,323</span>
+              </div>
+              <div class="kpi-icon-box light">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <polyline points="9 15 11 17 15 13" />
+                </svg>
+              </div>
+            </div>
+
+            <div class="kpi-card border-red">
+              <div class="kpi-info">
+                <span class="kpi-label">เสี่ยงสูง</span>
+                <span class="kpi-value">2,633</span>
+              </div>
+              <div class="kpi-icon-box soft-red">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+                  <polyline points="17 6 23 6 23 12" />
+                </svg>
+              </div>
+            </div>
+
+            <div class="kpi-card border-orange">
+              <div class="kpi-info">
+                <span class="kpi-label">เสี่ยงปานกลาง</span>
+                <span class="kpi-value">279</span>
+              </div>
+              <div class="kpi-icon-box soft-orange">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <polyline points="3 7 12 13 21 7" />
+                </svg>
+              </div>
+            </div>
+
+            <div class="kpi-card border-green">
+              <div class="kpi-info">
+                <span class="kpi-label">เสี่ยงต่ำ</span>
+                <span class="kpi-value">9,841</span>
+              </div>
+              <div class="kpi-icon-box soft-green">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <polyline points="23 18 13.5 8.5 8.5 13.5 1 6" />
+                  <polyline points="17 18 23 18 23 12" />
+                </svg>
+              </div>
+            </div>
+
+            <div class="kpi-card border-teal">
+              <div class="kpi-info">
+                <span class="kpi-label">รอประเมิน</span>
+                <span class="kpi-value">243</span>
+              </div>
+              <div class="kpi-icon-box soft-teal">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="18" y1="20" x2="18" y2="10" />
+                  <line x1="12" y1="20" x2="12" y2="4" />
+                  <line x1="6" y1="20" x2="6" y2="14" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom 2 Columns -->
+          <div class="risk-bottom-grid">
+            <article class="card">
+              <div class="risk-chart-wrap">
+                <canvas id="riskBarChart"></canvas>
+              </div>
+            </article>
+
+            <div class="risk-right-col">
+              <!-- 3 Demographic Cards -->
+              <div class="demo-grid-3">
+                <div class="card demo-card">
+                  <div class="demo-icon text-teal">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                      <circle cx="9" cy="6" r="2.2" />
+                      <circle cx="15" cy="7" r="1.9" />
+                      <path d="M5 19v-5a3 3 0 0 1 6 0v5H5z" />
+                      <path d="M13 19v-4a2.5 2.5 0 0 1 5 0v4h-5z" />
+                    </svg>
+                  </div>
+                  <span class="demo-value">279</span>
+                  <span class="demo-label">เด็ก</span>
+                  <span class="demo-unit">ราย</span>
+                </div>
+
+                <div class="card demo-card">
+                  <div class="demo-icon text-indigo">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                      <circle cx="12" cy="6" r="2.5" />
+                      <circle cx="6.5" cy="8" r="2" />
+                      <circle cx="17.5" cy="8" r="2" />
+                      <path d="M8.5 19v-5.5a3.5 3.5 0 0 1 7 0V19h-7z" />
+                      <path d="M3.5 19v-4a2.5 2.5 0 0 1 4-2v6h-4z" />
+                      <path d="M16.5 19v-6a2.5 2.5 0 0 1 4 2v4h-4z" />
+                    </svg>
+                  </div>
+                  <span class="demo-value">9,841</span>
+                  <span class="demo-label">ผู้ใหญ่</span>
+                  <span class="demo-unit">ราย</span>
+                </div>
+
+                <div class="card demo-card">
+                  <div class="demo-icon text-amber">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="11" cy="5" r="2" fill="currentColor" stroke="none" />
+                      <path d="M10 9v5h5l2 5" />
+                      <path d="M10 12h4" />
+                      <path d="M7.5 12.5a4.5 4.5 0 1 0 6 4.2" />
+                    </svg>
+                  </div>
+                  <span class="demo-value">2,633</span>
+                  <span class="demo-label">ผู้พิการ</span>
+                  <span class="demo-unit">ราย</span>
+                </div>
+              </div>
+
+              <!-- Gender Split Gradient Card -->
+              <article class="card gender-split-card">
+                <div class="gender-gradient-bar">
+                  <div class="gender-male-seg" style="width: 78%;"></div>
+                  <div class="gender-female-seg" style="width: 22%;"></div>
+                </div>
+                <div class="gender-legend-row">
+                  <div class="gender-legend-item">
+                    <span class="gender-sym male">&#9794;</span>
+                    <span>ชาย</span>
+                    <strong class="text-blue">78 %</strong>
+                  </div>
+                  <div class="gender-legend-divider"></div>
+                  <div class="gender-legend-item">
+                    <span class="gender-sym female">&#9792;</span>
+                    <span>หญิง</span>
+                    <strong class="text-blue">32 %</strong>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== 3. SUB-DETAIL: DISASTER TYPE VIEW ==================== -->
+        <div id="view-disaster" class="view-section">
+          <div class="disaster-detail-grid">
+            <!-- Left Card: Donut + Breakdown -->
+            <article class="card">
+              <h2 class="card-title mb-16">ข้อมูลประเภทภัยพิบัติ</h2>
+              <div class="donut-wrap large">
+                <canvas id="detailDisasterDonut"></canvas>
+                <div class="donut-center">
+                  <span class="donut-center-label">จำนวนเคสทั้งหมด</span>
+                  <span class="donut-center-value">12,325</span>
+                </div>
+              </div>
+              <ul class="bar-legend-list mt-20" id="detailDisasterLegend"></ul>
+            </article>
+
+            <!-- Right Card: Stacked Bar + Categorized Breakdown -->
+            <article class="card">
+              <div class="stacked-spectrum-bar" id="disasterSpectrumBar">
+                <span style="width: 45.1%; background: linear-gradient(90deg, #9a3412, #ea580c);" title="อุทกภัยและดินโคลนถล่ม 45.1%"></span>
+                <span style="width: 33.1%; background: #e57373;" title="อุบัติเหตุ/โครงสร้างพื้นฐาน 33.1%"></span>
+                <span style="width: 8.5%; background: #336666;" title="ภัยความมั่นคง 11.6%"></span>
+                <span style="width: 4.5%; background: #e5e7eb;" title="ภัยทางอากาศ"></span>
+                <span style="width: 3.2%; background: #60a5fa;" title="พายุหมุนเขตร้อน 3.2%"></span>
+                <span style="width: 2.5%; background: #9370db;" title="ทุ่นระเบิดกับระเบิด 1.9%"></span>
+                <span style="width: 1.5%; background: #a855f7;" title="ไฟป่า 0.3%"></span>
+                <span style="width: 1.6%; background: #fbbf24;" title="ภัยทางสังคม"></span>
+              </div>
+
+              <div class="category-breakdown-list" id="disasterCategoryList"></div>
+            </article>
+          </div>
+        </div>
+
+        <!-- ==================== 4. SUB-DETAIL: INCIDENT VIEW ==================== -->
+        <div id="view-incident" class="view-section">
+          <div class="incident-top-grid">
+            <!-- Left Card: Top Regions -->
+            <article class="card">
+              <h2 class="card-title mb-16">เขตที่มีเหตุการณ์มากที่สุด</h2>
+              <div class="top-regions-list" id="topRegionsList"></div>
+            </article>
+
+            <!-- Right Card: Time of Incident Area Chart -->
+            <article class="card">
+              <h2 class="card-title mb-12">ช่วงเวลาที่เกิดเหตุ</h2>
+              <div class="incident-area-wrap">
+                <canvas id="incidentTimeChart"></canvas>
+              </div>
+            </article>
+          </div>
+
+          <!-- Bottom Card: Incident Status -->
+          <article class="card">
+            <h2 class="card-title mb-12">สถานะของเหตุการณ์</h2>
+            <div class="incident-status-wrap">
+              <canvas id="incidentStatusChart"></canvas>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="personDetailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle" class="modal-title">รายละเอียดผู้ได้รับผลกระทบ</h3>
+        <button type="button" id="closeModalBtn" class="modal-close-btn" aria-label="ปิดหน้าต่าง">&times;</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>
