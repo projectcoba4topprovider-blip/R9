@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { usePortal } from '../context/PortalContext';
 import type { UserRole } from '../types/portal';
+import { R9_LOGO_DATA_URI } from '../assets/r9Logo';
 
 export function LoginPage() {
   const { loginAsRole } = usePortal();
@@ -44,8 +45,8 @@ export function LoginPage() {
       <div className="relative flex flex-col justify-between bg-[#003B73] px-8 py-10 text-white lg:w-[46%] lg:px-14 lg:py-14">
         <div>
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#00856A] text-lg font-bold text-white shadow-md">
-              R9
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1 shadow-md">
+              <img src={R9_LOGO_DATA_URI} alt="R9 Health Connect Logo" className="h-full w-full object-contain" />
             </div>
             <div>
               <p className="text-lg font-semibold tracking-tight">R9 Health Connect</p>

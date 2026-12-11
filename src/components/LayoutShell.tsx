@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
-  Building2,
-  ChevronDown,
   Clock,
   FlaskConical,
   History,
@@ -19,6 +17,7 @@ import {
 import { usePortal } from '../context/PortalContext';
 import { ROLE_META } from '../data/mockData';
 import type { UserRole } from '../types/portal';
+import { R9_LOGO_DATA_URI } from '../assets/r9Logo';
 
 interface NavItem {
   path: string;
@@ -72,9 +71,6 @@ export function LayoutShell() {
     role,
     setRole,
     logout,
-    hospitals,
-    selectedHospitalId,
-    setSelectedHospitalId,
     selectedHospital,
     canAccessRoute,
   } = usePortal();
@@ -108,8 +104,8 @@ export function LayoutShell() {
         }`}
       >
         <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3 min-w-0'}`}>
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#00856A] font-bold tracking-tight text-white shadow-sm">
-            R9
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-1 shadow-sm">
+            <img src={R9_LOGO_DATA_URI} alt="R9 Health Connect Logo" className="h-full w-full object-contain" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
@@ -148,71 +144,6 @@ export function LayoutShell() {
           <X className="h-5 w-5" />
         </button>
       </div>
-
-      {/* Hospital Selector */}
-      {collapsed ? (
-        <div className="border-b border-white/15 px-2 py-3">
-          <button
-            type="button"
-            onClick={() => setSidebarCollapsed(false)}
-            title={`หน่วยบริการ: ${selectedHospital.name} (คลิกเพื่อขยายและเปลี่ยนโรงพยาบาล)`}
-            className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-white/20 bg-[#002850] text-sky-100 transition hover:border-[#00856A] hover:text-white"
-          >
-            <Building2 className="h-4 w-4" />
-          </button>
-        </div>
-      ) : (
-        <div className="border-b border-white/15 px-4 py-4">
-          <label
-            htmlFor="hospital-selector"
-            className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-sky-200/80"
-          >
-            <Building2 className="h-3.5 w-3.5" />
-            หน่วยบริการที่เลือก
-          </label>
-          <div className="relative">
-            <select
-              id="hospital-selector"
-              value={selectedHospitalId}
-              onChange={(e) => setSelectedHospitalId(e.target.value)}
-              className="w-full appearance-none rounded-lg border border-white/20 bg-[#002850] py-2 pl-3 pr-8 text-sm font-medium text-white outline-none transition focus:border-[#00856A] focus:ring-2 focus:ring-[#00856A]/40"
-            >
-              {hospitals
-                .filter((h) => h.id === 'hosp-all')
-                .map((h) => (
-                  <option key={h.id} value={h.id} className="bg-[#002850] text-white">
-                    {h.name}
-                  </option>
-                ))}
-              {(['นครราชสีมา', 'ชัยภูมิ', 'บุรีรัมย์', 'สุรินทร์'] as const).map((province) => {
-                const list = hospitals.filter((h) => h.id !== 'hosp-all' && h.province === province);
-                return (
-                  <optgroup
-                    key={province}
-                    label={`จ.${province} (${list.length} แห่ง)`}
-                    className="bg-[#001E3C] text-sky-200"
-                  >
-                    {list.map((h) => (
-                      <option key={h.id} value={h.id} className="bg-[#002850] text-white">
-                        {h.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-200" />
-          </div>
-          <div className="mt-2 flex items-center justify-between text-[11px] text-sky-200/80">
-            <span>รหัสหน่วยบริการ: {selectedHospital.code}</span>
-            <span>
-              {selectedHospital.id === 'hosp-all'
-                ? selectedHospital.province
-                : `จ.${selectedHospital.province}`}
-            </span>
-          </div>
-        </div>
-      )}
 
       {/* Navigation */}
       <nav className={`flex-1 space-y-1 py-4 ${collapsed ? 'px-2' : 'px-3'}`}>

@@ -43,6 +43,7 @@ export function DashboardPage() {
   const {
     hospitals,
     selectedHospital,
+    selectedHospitalId,
     setSelectedHospitalId,
     slaConfigs,
     evaluateSlaSeverity,
@@ -170,22 +171,22 @@ export function DashboardPage() {
   }, [selectedHospital.totalAppointments, selectedDept]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Page Title & Top Control Bar */}
-      <div className="flex flex-col justify-between gap-4 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:flex-row sm:items-center sm:px-6">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">
-            ติดตามบริการและคิวเรียลไทม์ (Service &amp; Queue Monitoring)
+      <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-3.5 lg:flex-row lg:items-center lg:px-5">
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold text-slate-900">
+            ติดตามบริการและคิวเรียลไทม์
           </h1>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 truncate text-xs text-slate-500">
             ภาพรวมปริมาณผู้รับบริการและจุดคอขวดตามเกณฑ์ SLA ของ {selectedHospital.name}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-nowrap">
           {/* Date Picker */}
-          <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-slate-50 px-3 py-1.5">
-            <Calendar className="h-4 w-4 text-slate-500" />
+          <div className="flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-slate-50 px-2.5 py-1.5">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-500" />
             <input
               type="date"
               value={selectedDate}
@@ -195,9 +196,40 @@ export function DashboardPage() {
             />
           </div>
 
+          {/* Hospital Selector (Moved from Sidebar) */}
+          <div className="flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-slate-50 px-2.5 py-1.5">
+            <Building2 className="h-3.5 w-3.5 shrink-0 text-[#003B73]" />
+            <select
+              value={selectedHospitalId}
+              onChange={(e) => setSelectedHospitalId(e.target.value)}
+              className="max-w-[180px] truncate bg-transparent text-xs font-semibold text-slate-800 outline-none xl:max-w-[215px]"
+              aria-label="หน่วยบริการที่เลือก"
+            >
+              {hospitals
+                .filter((h) => h.id === 'hosp-all')
+                .map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name}
+                  </option>
+                ))}
+              {(['นครราชสีมา', 'ชัยภูมิ', 'บุรีรัมย์', 'สุรินทร์'] as const).map((province) => {
+                const list = hospitals.filter((h) => h.id !== 'hosp-all' && h.province === province);
+                return (
+                  <optgroup key={province} label={`จ.${province} (${list.length} แห่ง)`}>
+                    {list.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {h.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
+            </select>
+          </div>
+
           {/* Department Filter */}
-          <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-slate-50 px-3 py-1.5">
-            <Filter className="h-4 w-4 text-slate-500" />
+          <div className="flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-slate-50 px-2.5 py-1.5">
+            <Filter className="h-3.5 w-3.5 shrink-0 text-slate-500" />
             <select
               value={selectedDept}
               onChange={(e) => setSelectedDept(e.target.value)}
@@ -658,169 +690,176 @@ export function DashboardPage() {
             )}
           </div>
 
-          {/* SLA Summary Donut Chart */}
-          <div className="mb-4 grid grid-cols-1 items-center gap-4 rounded-xl border border-[#E2E8F0] bg-slate-50/70 p-3.5 sm:grid-cols-12">
-            <div className="relative h-40 sm:col-span-5">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={slaDonutData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={44}
-                    outerRadius={66}
-                    paddingAngle={3}
-                    className="cursor-pointer outline-none"
-                    onClick={(_, index) => {
-                      const clicked = slaDonutData[index];
-                      if (clicked) toggleSlaFilter(clicked.key);
-                    }}
-                  >
-                    {slaDonutData.map((entry) => {
-                      const isSelected = slaStatusFilter === entry.key;
-                      const isDimmed = slaStatusFilter !== 'all' && !isSelected;
-                      return (
-                        <Cell
-                          key={entry.name}
-                          fill={entry.color}
-                          fillOpacity={isDimmed ? 0.35 : 1}
-                          stroke={isSelected ? '#0F172A' : '#FFFFFF'}
-                          strokeWidth={isSelected ? 2 : 1}
+          {/* Left: Donut Chart + Legend | Right: Service Point Table */}
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            {/* SLA Summary Donut Chart (Left) */}
+            <div className="flex flex-col gap-4 rounded-xl border border-[#E2E8F0] bg-slate-50/70 p-4 lg:col-span-4">
+              <div className="relative h-48 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={slaDonutData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={76}
+                      paddingAngle={3}
+                      className="cursor-pointer outline-none"
+                      onClick={(_, index) => {
+                        const clicked = slaDonutData[index];
+                        if (clicked) toggleSlaFilter(clicked.key);
+                      }}
+                    >
+                      {slaDonutData.map((entry) => {
+                        const isSelected = slaStatusFilter === entry.key;
+                        const isDimmed = slaStatusFilter !== 'all' && !isSelected;
+                        return (
+                          <Cell
+                            key={entry.name}
+                            fill={entry.color}
+                            fillOpacity={isDimmed ? 0.35 : 1}
+                            stroke={isSelected ? '#0F172A' : '#FFFFFF'}
+                            strokeWidth={isSelected ? 2 : 1}
+                          />
+                        );
+                      })}
+                    </Pie>
+                    <Tooltip
+                      formatter={(value) => [`${value} จุดบริการ`, 'จำนวน']}
+                      contentStyle={{
+                        borderRadius: '8px',
+                        border: '1px solid #E2E8F0',
+                        fontSize: '12px',
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="tabular-nums text-2xl font-bold text-slate-900">
+                    {displayedBottlenecks.length}
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-500">
+                    {slaStatusFilter === 'all' ? 'จุดบริการ' : 'ที่เลือก'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                {slaDonutData.map((item) => {
+                  const isSelected = slaStatusFilter === item.key;
+                  return (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => toggleSlaFilter(item.key)}
+                      className={`flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left text-xs transition ${
+                        isSelected
+                          ? 'border-[#003B73] bg-sky-50/70 ring-1 ring-[#003B73]/30'
+                          : 'border-[#E2E8F0] bg-white hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: item.color }}
                         />
-                      );
-                    })}
-                  </Pie>
-                  <Tooltip
-                    formatter={(value) => [`${value} จุดบริการ`, 'จำนวน']}
-                    contentStyle={{
-                      borderRadius: '8px',
-                      border: '1px solid #E2E8F0',
-                      fontSize: '12px',
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="tabular-nums text-lg font-bold text-slate-900">
-                  {displayedBottlenecks.length}
-                </span>
-                <span className="text-[10px] font-medium text-slate-500">
-                  {slaStatusFilter === 'all' ? 'จุดบริการ' : 'ที่เลือก'}
-                </span>
+                        <span className="font-semibold text-slate-800">{item.name}</span>
+                      </div>
+                      <div className="tabular-nums text-right">
+                        <span className="font-bold text-slate-900">{item.value} จุด</span>
+                        <span className="ml-1.5 text-slate-500">({item.queues} คิวรอ)</span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="space-y-2 sm:col-span-7">
-              {slaDonutData.map((item) => {
-                const isSelected = slaStatusFilter === item.key;
-                return (
-                  <button
-                    key={item.name}
-                    type="button"
-                    onClick={() => toggleSlaFilter(item.key)}
-                    className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition ${
-                      isSelected
-                        ? 'border-[#003B73] bg-sky-50/70 ring-1 ring-[#003B73]/30'
-                        : 'border-[#E2E8F0] bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: item.color }}
-                      />
-                      <span className="font-semibold text-slate-800">{item.name}</span>
-                    </div>
-                    <div className="tabular-nums text-right">
-                      <span className="font-bold text-slate-900">{item.value} จุด</span>
-                      <span className="ml-2 text-slate-500">({item.queues} คิวรอ)</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[540px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] text-xs font-semibold text-slate-500">
-                  <th className="pb-2.5 pr-3">จุดบริการ / แผนก</th>
-                  <th className="pb-2.5 px-2 text-right">คิวรอ</th>
-                  <th className="pb-2.5 px-2 text-right">รอเฉลี่ย / เกณฑ์ SLA</th>
-                  <th className="pb-2.5 px-2">สถานะ</th>
-                  <th className="pb-2.5 pl-2 text-right">จัดการ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
-                {displayedBottlenecks.map((item) => {
-                  const badge =
-                    item.severity === 'critical'
-                      ? {
-                          text: 'เกินเกณฑ์ SLA',
-                          cls: 'bg-red-50 text-[#EF4444] border-red-200',
-                        }
-                      : item.severity === 'warning'
+            {/* Service Point Table (Right) */}
+            <div className="min-w-0 overflow-x-auto rounded-xl border border-[#E2E8F0] lg:col-span-8">
+              <table className="w-full min-w-[540px] text-left text-sm">
+                <thead className="bg-slate-50">
+                  <tr className="border-b border-[#E2E8F0] text-xs font-semibold text-slate-600">
+                    <th className="px-4 py-3">จุดบริการ / แผนก</th>
+                    <th className="px-3 py-3 text-right">คิวรอ</th>
+                    <th className="px-3 py-3 text-right">รอเฉลี่ย / เกณฑ์ SLA</th>
+                    <th className="px-3 py-3">สถานะ</th>
+                    <th className="px-4 py-3 text-right">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0]">
+                  {displayedBottlenecks.map((item) => {
+                    const badge =
+                      item.severity === 'critical'
                         ? {
-                            text: 'เฝ้าระวัง',
-                            cls: 'bg-amber-50 text-[#F59E0B] border-amber-200',
+                            text: 'เกินเกณฑ์ SLA',
+                            cls: 'bg-red-50 text-[#EF4444] border-red-200',
                           }
-                        : {
-                            text: 'ปกติ',
-                            cls: 'bg-emerald-50 text-[#10B981] border-emerald-200',
-                          };
+                        : item.severity === 'warning'
+                          ? {
+                              text: 'เฝ้าระวัง',
+                              cls: 'bg-amber-50 text-[#F59E0B] border-amber-200',
+                            }
+                          : {
+                              text: 'ปกติ',
+                              cls: 'bg-emerald-50 text-[#10B981] border-emerald-200',
+                            };
 
-                  return (
-                    <tr key={item.id} className="hover:bg-slate-50/70 text-[13px]">
-                      <td className="py-3 pr-3 font-medium text-slate-900">
-                        <span>{item.servicePoint}</span>
-                        {isAllHospitals && item.hospitalName && (
-                          <span className="block text-[13px] font-normal text-slate-600">
-                            • {item.hospitalName}
+                    return (
+                      <tr key={item.id} className="text-[13px] hover:bg-slate-50/70">
+                        <td className="px-4 py-3 font-medium text-slate-900">
+                          <span>{item.servicePoint}</span>
+                          {isAllHospitals && item.hospitalName && (
+                            <span className="block text-[13px] font-normal text-slate-600">
+                              • {item.hospitalName}
+                            </span>
+                          )}
+                        </td>
+                        <td className="tabular-nums px-3 py-3 text-right font-semibold text-slate-800">
+                          {item.currentWaitingQueues} คิว
+                        </td>
+                        <td className="tabular-nums px-3 py-3 text-right text-[13px]">
+                          <span
+                            className={`font-bold ${
+                              item.severity === 'critical'
+                                ? 'text-[#EF4444]'
+                                : item.severity === 'warning'
+                                  ? 'text-[#F59E0B]'
+                                  : 'text-slate-800'
+                            }`}
+                          >
+                            รอ {item.currentAvgWaitMinutes} นาที
                           </span>
-                        )}
-                      </td>
-                      <td className="tabular-nums py-3 px-2 text-right font-semibold text-slate-800">
-                        {item.currentWaitingQueues} คิว
-                      </td>
-                      <td className="tabular-nums py-3 px-2 text-right text-[13px]">
-                        <span
-                          className={`font-bold ${
-                            item.severity === 'critical'
-                              ? 'text-[#EF4444]'
-                              : item.severity === 'warning'
-                                ? 'text-[#F59E0B]'
-                                : 'text-slate-800'
-                          }`}
-                        >
-                          รอ {item.currentAvgWaitMinutes} นาที
-                        </span>
-                        <span className="text-slate-600"> / เกณฑ์ {item.criticalOverMinutes} นาที</span>
-                      </td>
-                      <td className="py-3 px-2">
-                        <span
-                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}
-                        >
-                          {badge.text}
-                        </span>
-                      </td>
-                      <td className="py-3 pl-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/history?dept=${item.departmentKey}`)}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs font-medium text-[#003B73] transition hover:border-[#003B73] hover:bg-sky-50"
-                        >
-                          ดูคิวในแผนก
-                          <ArrowRight className="h-3 w-3" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                          <span className="text-slate-600">
+                            {' '}
+                            / เกณฑ์ {item.criticalOverMinutes} นาที
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}
+                          >
+                            {badge.text}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/history?dept=${item.departmentKey}`)}
+                            className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs font-medium text-[#003B73] transition hover:border-[#003B73] hover:bg-sky-50"
+                          >
+                            ดูคิวในแผนก
+                            <ArrowRight className="h-3 w-3" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
