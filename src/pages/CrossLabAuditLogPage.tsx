@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Activity,
+  Download,
   Lock,
   Search,
   ShieldAlert,
@@ -10,6 +11,7 @@ import {
 import { usePortal } from '../context/PortalContext';
 import { INITIAL_PDPA_AUDIT_LOGS } from '../data/crossLabData';
 import type { AuditAccessBadge } from '../types/portal';
+import { exportToCsv } from '../utils/exportCsv';
 
 const ACCESS_FILTER_OPTIONS: ('ทั้งหมด' | AuditAccessBadge)[] = [
   'ทั้งหมด',
@@ -20,7 +22,7 @@ const ACCESS_FILTER_OPTIONS: ('ทั้งหมด' | AuditAccessBadge)[] = [
 ];
 
 export function CrossLabAuditLogPage() {
-  const { role, auditLogs } = usePortal();
+  const { role, auditLogs, showToast } = usePortal();
 
   const [query, setQuery] = useState('');
   const [accessFilter, setAccessFilter] = useState<'ทั้งหมด' | AuditAccessBadge>('ทั้งหมด');
@@ -172,7 +174,7 @@ export function CrossLabAuditLogPage() {
             />
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {ACCESS_FILTER_OPTIONS.map((opt) => (
               <button
                 key={opt}
@@ -187,6 +189,42 @@ export function CrossLabAuditLogPage() {
                 {opt}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => {
+                exportToCsv(
+                  'r9-pdpa-audit-log.csv',
+                  [
+                    'วัน-เวลา',
+                    'ผู้เข้าถึง',
+                    'ตำแหน่ง',
+                    'เลขใบประกอบวิชาชีพ',
+                    'Masked CID',
+                    'รพ.ต้นทาง',
+                    'ประเภทสิทธิ์',
+                    'เหตุผลประกอบ',
+                  ],
+                  filteredLogs.map((log) => [
+                    log.dateTime,
+                    log.accessorName,
+                    log.accessorRole,
+                    log.licenseNumber,
+                    log.patientCidMasked,
+                    log.sourceHospital,
+                    log.accessType,
+                    log.reason,
+                  ]),
+                );
+                showToast(
+                  'ส่งออก CSV สำเร็จ',
+                  `ดาวน์โหลดรายงาน Audit Log ${filteredLogs.length} รายการเรียบร้อยแล้ว`,
+                );
+              }}
+              className="ml-1 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5 text-[#003B73]" />
+              ส่งออก CSV
+            </button>
           </div>
         </div>
 

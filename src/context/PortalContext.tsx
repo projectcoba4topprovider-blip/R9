@@ -44,6 +44,14 @@ interface PortalContextValue {
   setSelectedHospitalId: (id: string) => void;
   selectedHospital: Hospital;
   hospitals: Hospital[];
+  provinceFilter: string;
+  setProvinceFilter: (prov: string) => void;
+  levelFilter: string;
+  setLevelFilter: (lvl: string) => void;
+  timeframeFilter: string;
+  setTimeframeFilter: (tf: string) => void;
+  selectedDate: string;
+  setSelectedDate: (date: string) => void;
   slaConfigs: ServicePointSLA[];
   setSlaConfigs: React.Dispatch<React.SetStateAction<ServicePointSLA[]>>;
   evaluateSlaSeverity: (item: ServicePointSLA) => SlaSeverity;
@@ -73,7 +81,11 @@ const PortalContext = createContext<PortalContextValue | undefined>(undefined);
 export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [role, setRoleState] = useState<UserRole>('executive');
-  const [selectedHospitalId, setSelectedHospitalId] = useState<string>('hosp-maharat');
+  const [selectedHospitalId, setSelectedHospitalId] = useState<string>('hosp-all');
+  const [provinceFilter, setProvinceFilter] = useState<string>('all');
+  const [levelFilter, setLevelFilter] = useState<string>('all');
+  const [timeframeFilter, setTimeframeFilter] = useState<string>('today');
+  const [selectedDate, setSelectedDate] = useState<string>('2026-12-12');
   const [slaConfigs, setSlaConfigs] = useState<ServicePointSLA[]>(INITIAL_SLA_CONFIGS);
   const [hospitalConfig, setHospitalConfig] = useState<HospitalBaseConfig>(INITIAL_HOSPITAL_CONFIG);
   const [doctorSlots, setDoctorSlots] = useState<DoctorHourlySlot[]>(INITIAL_DOCTOR_SLOTS);
@@ -202,6 +214,14 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         setSelectedHospitalId: handleSelectHospital,
         selectedHospital,
         hospitals: HOSPITALS,
+        provinceFilter,
+        setProvinceFilter,
+        levelFilter,
+        setLevelFilter,
+        timeframeFilter,
+        setTimeframeFilter,
+        selectedDate,
+        setSelectedDate,
         slaConfigs,
         setSlaConfigs,
         evaluateSlaSeverity,

@@ -10,6 +10,10 @@ import type {
 } from '../types/portal';
 
 export { R9_HOSPITALS as HOSPITALS } from './hospitalsR9';
+export {
+  HOSPITAL_DOMAIN_METRICS,
+  aggregateDomainMetrics,
+} from './domainMetrics';
 
 export const ROLE_META: Record<
   UserRole,
@@ -22,9 +26,17 @@ export const ROLE_META: Record<
 > = {
   executive: {
     label: 'ผู้บริหาร (Executive)',
-    shortLabel: 'Executive',
+    shortLabel: 'Executive Admin',
     badgeClass: 'bg-sky-50 text-[#003B73] border-sky-200',
-    allowedRoutes: ['/dashboard', '/history', '/settings/quota', '/settings/sla'],
+    allowedRoutes: [
+      '/dashboard',
+      '/history',
+      '/settings/quota',
+      '/settings/sla',
+      '/cross-lab/search',
+      '/cross-lab/viewer',
+      '/cross-lab/audit-log',
+    ],
   },
   opd_staff: {
     label: 'หัวหน้าแผนก (OPD Staff)',
@@ -72,11 +84,11 @@ export const ROLE_META: Record<
 export const DEMO_USERS: Record<UserRole, UserProfile> = {
   executive: {
     id: 'USR-EX-001',
-    name: 'นพ.สุรชัย วัฒนากูล',
-    position: 'ผู้อำนวยการฝ่ายสารสนเทศทางการแพทย์ เขต 9',
+    name: 'นพ. สมเกียรติ พรหมศิริ',
+    position: 'ผู้ตรวจราชการเขตสุขภาพที่ 9',
     department: 'สำนักบริหารยุทธศาสตร์ เขตสุขภาพที่ 9',
     role: 'executive',
-    avatarInitials: 'สว',
+    avatarInitials: 'สป',
   },
   opd_staff: {
     id: 'USR-OPD-014',
@@ -360,6 +372,53 @@ export const QUEUE_HISTORY_DATA: QueueHistoryRecord[] = [
       { step: 'คัดกรอง/วัดสัญญาณชีพ', time: '08:39', detail: 'BP 118/76 mmHg', status: 'done' },
       { step: 'เข้าพบแพทย์', time: '09:01', detail: 'นพ.วรพจน์ ศรีบุรีรัมย์', status: 'done' },
       { step: 'รับยา', time: '09:18', detail: 'Rx-019 เสร็จสิ้น', status: 'done' },
+    ],
+  },
+  {
+    id: 'QH-007',
+    hospitalId: 'hosp-surin',
+    dateTime: '10 ธ.ค. 2569 • 08:50',
+    dateOnly: '2026-12-10',
+    queueNumber: 'SR-0035',
+    hn: '67-0034812',
+    patientName: 'นายบุญมี รัตนสุรินทร์',
+    cidMasked: '1-3201-xxxxx-63-8',
+    department: 'ห้องเจาะเลือด (Lab)',
+    departmentKey: 'lab',
+    channel: 'นัดต่อเนื่องแพทย์',
+    totalWaitMinutes: 24,
+    status: 'completed',
+    doctorName: 'พญ.ศศิธร พงษ์ไพศาล',
+    auditNote: 'เจาะเลือดตามนัดตรวจติดตามไขมันในเลือดและไต เสร็จสิ้นภายในเกณฑ์ SLA',
+    timeline: [
+      { step: 'นัดต่อเนื่องจาก HIS รพ.สุรินทร์', time: '12 พ.ย. 10:40', detail: 'สั่งตรวจ Lipid Profile, BUN, Cr', status: 'done' },
+      { step: 'เช็กอินตู้ Kiosk หน้าห้อง Lab', time: '08:50', detail: 'ออกบัตรคิว SR-0035', status: 'done' },
+      { step: 'เรียกคิวเจาะเลือด (ช่อง 3)', time: '09:14', detail: 'เก็บสิ่งส่งตรวจครบถ้วน', status: 'done' },
+      { step: 'ส่งผลตรวจเข้าห้องตรวจแพทย์', time: '10:02', detail: 'พร้อมเข้าพบแพทย์ตามนัด', status: 'done' },
+    ],
+  },
+  {
+    id: 'QH-008',
+    hospitalId: 'hosp-chaiyaphum',
+    dateTime: '10 ธ.ค. 2569 • 09:12',
+    dateOnly: '2026-12-10',
+    queueNumber: 'CP-0014',
+    hn: '65-0061290',
+    patientName: 'นางสาวณัฐพร ชัยภูมิวงศ์',
+    cidMasked: '1-3601-xxxxx-14-3',
+    department: 'คลินิกศัลยกรรมกระดูกและข้อ',
+    departmentKey: 'ortho',
+    channel: 'LINE Mini App',
+    totalWaitMinutes: 22,
+    status: 'completed',
+    doctorName: 'นพ.เอกชัย ภูเขียว',
+    auditNote: 'เช็กอิน GPS สำเร็จและเข้ารับการตรวจตามเวลานัดหมาย',
+    timeline: [
+      { step: 'จองนัดหมายผ่าน LINE Mini App', time: '05 ธ.ค. 13:15', detail: 'นัดติดตามอาการข้อเท้าแพลง', status: 'done' },
+      { step: 'เช็กอิน GPS (ระยะ 85 ม.)', time: '09:12', detail: 'ออกคิวอัตโนมัติ CP-0014', status: 'done' },
+      { step: 'คัดกรอง / วัดสัญญาณชีพ', time: '09:20', detail: 'BP 116/74 mmHg • ชีพจร 72 bpm', status: 'done' },
+      { step: 'เข้าพบแพทย์ (ห้องตรวจ 2)', time: '09:34', detail: 'นพ.เอกชัย ภูเขียว', status: 'done' },
+      { step: 'รับยา (Rx-027)', time: '09:49', detail: 'จ่ายยาเสร็จสิ้น', status: 'done' },
     ],
   },
 ];

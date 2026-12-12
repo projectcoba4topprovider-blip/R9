@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   Clock,
+  Download,
   FileSearch,
   Lock,
   Search,
@@ -14,8 +15,7 @@ import {
 import { usePortal } from '../context/PortalContext';
 import { QUEUE_HISTORY_DATA } from '../data/mockData';
 import type { QueueHistoryRecord, QueueStatus } from '../types/portal';
-
-type SearchMode = 'individual' | 'department';
+import { exportToCsv } from '../utils/exportCsv';
 
 const STATUS_PILLS: { value: 'all' | QueueStatus; label: string }[] = [
   { value: 'all', label: 'ทั้งหมด' },
@@ -33,11 +33,10 @@ const CLINICS = [
 ];
 
 export function HistoryPage() {
-  const { selectedHospital } = usePortal();
+  const { selectedHospital, showToast } = usePortal();
   const [searchParams] = useSearchParams();
   const initialDept = searchParams.get('dept') || 'all';
 
-  const [mode, setMode] = useState<SearchMode>(initialDept !== 'all' ? 'department' : 'individual');
   const [query, setQuery] = useState('');
   const [deptFilter, setDeptFilter] = useState(initialDept);
   const [startDate, setStartDate] = useState('2026-12-09');
@@ -46,12 +45,16 @@ export function HistoryPage() {
   const [selectedRecord, setSelectedRecord] = useState<QueueHistoryRecord | null>(null);
 
   const filteredRecords = useMemo(() => {
+    const q = query.trim().toLowerCase();
     return QUEUE_HISTORY_DATA.filter((rec) => {
+      if (selectedHospital.id !== 'hosp-all' && rec.hospitalId !== selectedHospital.id) {
+        return false;
+      }
       if (statusFilter !== 'all' && rec.status !== statusFilter) return false;
-
-      if (mode === 'individual') {
-        const q = query.trim().toLowerCase();
-        if (!q) return true;
+      if (deptFilter !== 'all' && rec.departmentKey !== deptFilter) return false;
+      if (startDate && rec.dateOnly < startDate) return false;
+      if (endDate && rec.dateOnly > endDate) return false;
+      if (q) {
         return (
           rec.hn.toLowerCase().includes(q) ||
           rec.patientName.toLowerCase().includes(q) ||
@@ -59,14 +62,9 @@ export function HistoryPage() {
           rec.queueNumber.toLowerCase().includes(q)
         );
       }
-
-      // department mode
-      if (deptFilter !== 'all' && rec.departmentKey !== deptFilter) return false;
-      if (startDate && rec.dateOnly < startDate) return false;
-      if (endDate && rec.dateOnly > endDate) return false;
       return true;
     });
-  }, [mode, query, deptFilter, startDate, endDate, statusFilter]);
+  }, [selectedHospital.id, query, deptFilter, startDate, endDate, statusFilter]);
 
   const getStatusBadge = (status: QueueStatus) => {
     switch (status) {
@@ -108,82 +106,100 @@ export function HistoryPage() {
               {selectedHospital.name}
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">
-            <Lock className="h-3.5 w-3.5 text-[#003B73]" />
-            PDPA Masked Mode Active
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">
+              <Lock className="h-3.5 w-3.5 text-[#003B73]" />
+              PDPA Masked Mode Active
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                exportToCsv(
+                  'r9-queue-history.csv',
+                  [
+                    'วัน-เวลา',
+                    'เลขคิว',
+                    'HN',
+                    'ชื่อผู้ป่วย (Masked CID)',
+                    'แผนก',
+                    'ช่องทาง',
+                    'เวลารอรวม (นาที)',
+                    'สถานะ',
+                  ],
+                  filteredRecords.map((rec) => [
+                    rec.dateTime,
+                    rec.queueNumber,
+                    rec.hn,
+                    `${rec.patientName} (${rec.cidMasked})`,
+                    rec.department,
+                    rec.channel,
+                    rec.totalWaitMinutes,
+                    rec.status === 'completed'
+                      ? 'รับบริการเสร็จสิ้น'
+                      : rec.status === 'missed'
+                        ? 'ข้ามคิว (Missed)'
+                        : 'เลื่อน/ยกเลิกนัด',
+                  ]),
+                );
+                showToast(
+                  'ส่งออก CSV สำเร็จ',
+                  `ดาวน์โหลดประวัติคิว ${filteredRecords.length} รายการเรียบร้อยแล้ว`,
+                );
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5 text-[#003B73]" />
+              ส่งออก CSV
+            </button>
+          </div>
         </div>
 
-        {/* Mode Toggle Tabs */}
-        <div className="mt-5 flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-4">
-          <button
-            type="button"
-            onClick={() => setMode('individual')}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
-              mode === 'individual'
-                ? 'bg-[#003B73] text-white'
-                : 'border border-[#E2E8F0] bg-white text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            ค้นหารายบุคคล (เลขบัตรประชาชน / HN / ชื่อ-สกุล)
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('department')}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
-              mode === 'department'
-                ? 'bg-[#003B73] text-white'
-                : 'border border-[#E2E8F0] bg-white text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            ดูประวัติรายแผนก (เลือกคลินิก + ช่วงวันที่)
-          </button>
-        </div>
-
-        {/* Filter Inputs */}
-        <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          {mode === 'individual' ? (
-            <div className="relative w-full max-w-md">
+        {/* Unified Filter Bar */}
+        <div className="mt-5 flex flex-col gap-3 border-t border-[#E2E8F0] pt-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-[240px] flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="ค้นหาด้วย HN, เลขคิว (OPD-0010), ชื่อ-สกุล หรือเลขบัตร..."
-                className="w-full rounded-lg border border-[#E2E8F0] py-2 pl-9 pr-3 text-sm outline-none focus:border-[#00856A] focus:ring-2 focus:ring-[#00856A]/20"
+                className="w-full rounded-lg border border-[#E2E8F0] bg-slate-50/70 py-2 pl-9 pr-3 text-sm outline-none transition focus:border-[#00856A] focus:bg-white focus:ring-2 focus:ring-[#00856A]/20"
               />
             </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-3">
-              <select
-                value={deptFilter}
-                onChange={(e) => setDeptFilter(e.target.value)}
-                className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A]"
-              >
-                {CLINICS.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <span>ตั้งแต่</span>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="tabular-nums rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-xs text-slate-700"
-                />
-                <span>ถึง</span>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="tabular-nums rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-xs text-slate-700"
-                />
-              </div>
+
+            <select
+              value={deptFilter}
+              onChange={(e) => setDeptFilter(e.target.value)}
+              aria-label="กรองตามคลินิกหรือแผนก"
+              className="rounded-lg border border-[#E2E8F0] bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A] focus:bg-white"
+            >
+              {CLINICS.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <span>ตั้งแต่</span>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                aria-label="วันที่เริ่มต้น"
+                className="tabular-nums rounded-lg border border-[#E2E8F0] bg-slate-50/70 px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-[#00856A] focus:bg-white"
+              />
+              <span>ถึง</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                aria-label="วันที่สิ้นสุด"
+                className="tabular-nums rounded-lg border border-[#E2E8F0] bg-slate-50/70 px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-[#00856A] focus:bg-white"
+              />
             </div>
-          )}
+          </div>
 
           {/* Status Filter Pills */}
           <div className="flex flex-wrap items-center gap-2">

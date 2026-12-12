@@ -75,9 +75,9 @@ export function CrossLabSearchPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6 px-4">
       {/* Main Centered Search Card */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-xs sm:p-8">
         <div className="flex flex-col items-center text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#003B73] text-white shadow-xs">
             <FlaskConical className="h-6 w-6" />
@@ -100,12 +100,12 @@ export function CrossLabSearchPage() {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="กรอกเลขบัตรประชาชน 13 หลัก หรือ HN ผู้ป่วย..."
-              className="tabular-nums w-full rounded-lg border border-[#E2E8F0] bg-slate-50 py-2.5 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none transition focus:border-[#00856A] focus:bg-white focus:ring-2 focus:ring-[#00856A]/20"
+              className="tabular-nums min-h-11 w-full rounded-lg border border-[#E2E8F0] bg-slate-50 py-2.5 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none transition focus:border-[#00856A] focus:bg-white focus:ring-2 focus:ring-[#00856A]/20"
             />
           </div>
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#003B73] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#002850]"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#003B73] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#002850]"
           >
             <UserCheck className="h-4 w-4" />
             ตรวจสอบสิทธิ์
@@ -138,7 +138,7 @@ export function CrossLabSearchPage() {
                   key={preset.id}
                   type="button"
                   onClick={() => selectPreset(preset)}
-                  className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition ${
+                  className={`flex min-h-11 flex-col items-start rounded-xl border p-3.5 text-left transition ${
                     isSelected
                       ? 'border-[#003B73] bg-sky-50/50 ring-1 ring-[#003B73]/30'
                       : 'border-[#E2E8F0] bg-white hover:border-slate-300 hover:bg-slate-50'

@@ -23,6 +23,60 @@ export interface Hospital {
   };
 }
 
+export interface OpdMetrics {
+  totalVisits: number;
+  slaPassRate: number; // %
+  avgWaitMinutes: number;
+  slaTargetMinutes: number; // 90 min
+  appointmentCount: number;
+  walkInCount: number;
+}
+
+export interface IpdMetrics {
+  totalBeds: number;
+  occupiedBeds: number;
+  availableBeds: number;
+  icuTotalBeds: number;
+  icuAvailableBeds: number;
+  borRate: number; // %
+  nearFullAlert: boolean;
+  admitsToday: number;
+  dischargesToday: number;
+  alosDays: number; // avg length of stay
+}
+
+export interface ErMetrics {
+  totalVisits: number;
+  criticalDoctorWaitMin: number; // 6 min
+  resuscitationRed: number;
+  emergentPink: number;
+  urgentYellow: number;
+  lessNonUrgentGreenWhite: number;
+  avgErStayHours: number;
+  over4HoursRate: number; // %
+  doorToDoctorCompliance: number; // %
+}
+
+export interface LabMetrics {
+  statTatMinutes: number;
+  statComplianceRate: number; // %
+  routineTatMinutes: number;
+  crossLabViewsToday: number;
+  estimatedSavingsBaht: number;
+  gatewayOnline: boolean;
+  breakGlassCount: number;
+}
+
+export interface HospitalDomainMetrics {
+  hospitalId: string;
+  province: string;
+  level: string;
+  opd: OpdMetrics;
+  ipd: IpdMetrics;
+  er: ErMetrics;
+  lab: LabMetrics;
+}
+
 export interface UserProfile {
   id: string;
   name: string;

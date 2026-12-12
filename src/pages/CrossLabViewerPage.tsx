@@ -4,6 +4,8 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Droplets,
   Eye,
   Filter,
@@ -24,6 +26,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { LabDetailModal } from '../components/LabDetailModal';
 import { SpecificConsentModal } from '../components/SpecificConsentModal';
 import { usePortal } from '../context/PortalContext';
 import {
@@ -31,7 +34,7 @@ import {
   LAB_TREND_SERIES,
   SENSITIVE_LAB_ROWS,
 } from '../data/crossLabData';
-import type { LabTrendPoint } from '../types/portal';
+import type { LabResultRow, LabTrendPoint } from '../types/portal';
 
 const SOURCE_OPTIONS = ['ทุกแหล่งข้อมูล', 'รพ.มหาราชนครราชสีมา', 'รพ.พิมาย', 'MOPH PHR'] as const;
 const GROUP_OPTIONS = ['ทั้งหมด', 'เคมีคลินิก', 'โลหิตวิทยา CBC', 'การทำงานของไต'] as const;
@@ -57,6 +60,8 @@ export function CrossLabViewerPage() {
     'eGFR' | 'HbA1c' | 'Creatinine' | 'Hemoglobin'
   >('eGFR');
   const [showConsentModal, setShowConsentModal] = useState(false);
+  const [selectedLab, setSelectedLab] = useState<LabResultRow | null>(null);
+  const [patientDetailsExpanded, setPatientDetailsExpanded] = useState(false);
 
   const isPhysician = role === 'physician';
 
@@ -77,12 +82,13 @@ export function CrossLabViewerPage() {
 
   const filteredLabs = useMemo(() => {
     return CROSS_LAB_RESULTS.filter((row) => {
+      if (row.patientId !== activeLabPatient.id) return false;
       if (sourceFilter !== 'ทุกแหล่งข้อมูล' && row.sourceHospital !== sourceFilter) return false;
       if (groupFilter !== 'ทั้งหมด' && row.labGroup !== groupFilter) return false;
       if (abnormalOnly && row.status === 'normal') return false;
       return true;
     });
-  }, [sourceFilter, groupFilter, abnormalOnly]);
+  }, [activeLabPatient.id, sourceFilter, groupFilter, abnormalOnly]);
 
   const activeTrendSeries = useMemo(
     () => LAB_TREND_SERIES.find((s) => s.testKey === selectedTrendKey) ?? LAB_TREND_SERIES[0],
@@ -101,11 +107,11 @@ export function CrossLabViewerPage() {
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-50 overflow-hidden select-none opacity-[0.055]"
       >
-        <div className="-rotate-24 grid h-[150vh] w-[150vw] -translate-x-24 -translate-y-24 grid-cols-2 gap-16 sm:grid-cols-3">
+        <div className="-rotate-24 grid h-[150vh] w-[150vw] -translate-x-24 -translate-y-24 grid-cols-2 gap-10 sm:grid-cols-3 sm:gap-16">
           {Array.from({ length: 18 }).map((_, idx) => (
             <div
               key={idx}
-              className="flex items-center justify-center whitespace-nowrap text-xs font-bold tracking-wide text-[#003B73]"
+              className="flex items-center justify-center whitespace-nowrap text-[10px] font-bold tracking-wide text-[#003B73] sm:text-xs"
             >
               {watermarkText}
             </div>
@@ -114,7 +120,64 @@ export function CrossLabViewerPage() {
       </div>
 
       {/* Sticky Patient & Session Header */}
-      <div className="sticky top-[61px] z-20 rounded-xl border border-[#E2E8F0] bg-white/95 p-4 shadow-xs backdrop-blur-xs sm:px-6">
+      <div className="sticky top-[124px] z-20 rounded-xl border border-[#E2E8F0] bg-white/95 p-3 shadow-xs backdrop-blur-xs md:top-16 md:p-4 sm:px-6">
+        <div className="md:hidden">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-bold text-slate-900">{activeLabPatient.name}</h1>
+              <p className="tabular-nums truncate text-[11px] text-slate-600">
+                CID: {activeLabPatient.cidMasked}
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-[#EF4444]">
+              แพ้ยา
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPatientDetailsExpanded((expanded) => !expanded)}
+            aria-expanded={patientDetailsExpanded}
+            className="mt-1 inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-[#003B73]"
+          >
+            ดูรายละเอียด
+            {patientDetailsExpanded ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </button>
+          {patientDetailsExpanded && (
+            <div className="mt-2 space-y-2 border-t border-[#E2E8F0] pt-2">
+              <p className="text-xs text-slate-600">
+                {activeLabPatient.ageSex} • {activeLabPatient.bloodType} • HN: {activeLabPatient.hn}
+              </p>
+              <p className="text-xs font-medium text-[#EF4444]">{activeLabPatient.allergy}</p>
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-[#00856A]">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {activeLabPatient.expiryLabel}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-slate-700"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  พิมพ์ผล Lab
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/cross-lab/search')}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#003B73] px-3 text-xs font-semibold text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  เปลี่ยนผู้ป่วย
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="hidden md:block">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -170,6 +233,7 @@ export function CrossLabViewerPage() {
             </button>
           </div>
         </div>
+        </div>
       </div>
 
       {/* View Mode Tabs */}
@@ -214,13 +278,13 @@ export function CrossLabViewerPage() {
         <div className="space-y-4">
           {/* Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-4">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="grid w-full grid-cols-1 gap-2 sm:w-auto sm:grid-cols-2 lg:flex">
               <div className="flex items-center gap-2">
                 <Filter className="h-4 w-4 text-slate-400" />
                 <select
                   value={sourceFilter}
                   onChange={(e) => setSourceFilter(e.target.value)}
-                  className="rounded-lg border border-[#E2E8F0] bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A]"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A] sm:w-auto"
                 >
                   {SOURCE_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>
@@ -233,7 +297,7 @@ export function CrossLabViewerPage() {
               <select
                 value={groupFilter}
                 onChange={(e) => setGroupFilter(e.target.value)}
-                className="rounded-lg border border-[#E2E8F0] bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A]"
+                className="w-full rounded-lg border border-[#E2E8F0] bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A] sm:w-auto"
               >
                 {GROUP_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -243,7 +307,7 @@ export function CrossLabViewerPage() {
               </select>
             </div>
 
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#E2E8F0] bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-[#E2E8F0] bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
               <input
                 type="checkbox"
                 checked={abnormalOnly}
@@ -256,7 +320,7 @@ export function CrossLabViewerPage() {
 
           {/* Clinical Lab Table */}
           <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[820px] text-left text-sm">
                 <thead className="border-b border-[#E2E8F0] bg-slate-50 text-xs font-semibold text-slate-600">
                   <tr>
@@ -271,7 +335,12 @@ export function CrossLabViewerPage() {
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] text-[13px]">
                   {filteredLabs.map((row) => (
-                    <tr key={row.id} className="hover:bg-slate-50/70">
+                    <tr
+                      key={row.id}
+                      onClick={() => setSelectedLab(row)}
+                      className="cursor-pointer transition hover:bg-sky-50/60"
+                      title="คลิกเพื่อดูรายละเอียดและกราฟแนวโน้มผลตรวจ"
+                    >
                       <td className="tabular-nums px-4 py-3 text-slate-600">{row.dateTime}</td>
                       <td className="px-4 py-3 font-medium text-[#003B73]">
                         {row.sourceHospital}
@@ -318,6 +387,76 @@ export function CrossLabViewerPage() {
                 </tbody>
               </table>
             </div>
+            <div className="divide-y divide-[#E2E8F0] md:hidden">
+              {filteredLabs.map((row) => (
+                <article
+                  key={row.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedLab(row)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedLab(row);
+                    }
+                  }}
+                  className="cursor-pointer space-y-2 p-4 transition hover:bg-sky-50/60 active:bg-sky-50"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900">{row.testName}</p>
+                      <p className="tabular-nums text-[11px] text-slate-500">
+                        {row.loincCode} • {row.labGroup}
+                      </p>
+                    </div>
+                    <p
+                      className={`tabular-nums shrink-0 text-right text-lg font-bold ${
+                        row.status === 'high'
+                          ? 'text-[#EF4444]'
+                          : row.status === 'low'
+                            ? 'text-[#F59E0B]'
+                            : 'text-slate-900'
+                      }`}
+                    >
+                      {row.value} <span className="text-xs font-medium">{row.unit}</span>
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-600">
+                    <span className="tabular-nums">{row.dateTime}</span>
+                    <span className="font-medium text-[#003B73]">{row.sourceHospital}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="tabular-nums text-xs text-slate-600">
+                      ค่าอ้างอิง: {row.refRange}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {row.status === 'normal' ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-[#10B981]">
+                          <CheckCircle2 className="h-3 w-3" />
+                          ปกติ
+                        </span>
+                      ) : row.status === 'high' ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-[#EF4444]">
+                          <AlertCircle className="h-3 w-3" />
+                          สูง (H)
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-[#F59E0B]">
+                          <AlertCircle className="h-3 w-3" />
+                          ต่ำ (L)
+                        </span>
+                      )}
+                      <span className="text-[11px] font-semibold text-[#003B73]">
+                        ดูกราฟแนวโน้ม →
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+              {filteredLabs.length === 0 && (
+                <p className="p-6 text-center text-sm text-slate-500">ไม่พบผลตรวจตามเงื่อนไข</p>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -355,7 +494,7 @@ export function CrossLabViewerPage() {
             </div>
           </div>
 
-          <div className="h-80 w-full">
+          <div className="h-[280px] w-full lg:h-[320px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={activeTrendSeries.points}
@@ -367,6 +506,9 @@ export function CrossLabViewerPage() {
                   tick={{ fill: '#334155', fontSize: 12 }}
                   axisLine={{ stroke: '#E2E8F0' }}
                   tickLine={false}
+                  angle={-30}
+                  textAnchor="end"
+                  height={48}
                 />
                 <YAxis
                   tick={{ fill: '#475569', fontSize: 12 }}
@@ -510,6 +652,17 @@ export function CrossLabViewerPage() {
           })}
         </div>
       </div>
+
+      {/* Lab Result Detail Modal */}
+      {selectedLab && (
+        <LabDetailModal
+          lab={selectedLab}
+          patientId={activeLabPatient.id}
+          patientName={activeLabPatient.name}
+          patientCidMasked={activeLabPatient.cidMasked}
+          onClose={() => setSelectedLab(null)}
+        />
+      )}
 
       {/* Specific Consent Modal */}
       {showConsentModal && (

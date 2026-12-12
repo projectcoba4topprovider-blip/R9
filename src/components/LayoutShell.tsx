@@ -1,69 +1,142 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  CalendarClock,
+  ChevronRight,
   Clock,
   FlaskConical,
   History,
+  LayoutDashboard,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
   ShieldCheck,
-  SlidersHorizontal,
   X,
 } from 'lucide-react';
+import { R9_LOGO_DATA_URI } from '../assets/r9Logo';
 import { usePortal } from '../context/PortalContext';
 import { ROLE_META } from '../data/mockData';
 import type { UserRole } from '../types/portal';
-import { R9_LOGO_DATA_URI } from '../assets/r9Logo';
 
 interface NavItem {
+  id: string;
   path: string;
   label: string;
-  sublabel: string;
   icon: React.ComponentType<{ className?: string }>;
+  routeCheck: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
+interface NavGroup {
+  id: string;
+  title: string;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
   {
-    path: '/dashboard',
-    label: 'ติดตามคิวเรียลไทม์',
-    sublabel: 'Service & Queue Monitor',
-    icon: Activity,
+    id: 'group-overview',
+    title: 'ภาพรวมและบริการ',
+    items: [
+      {
+        id: 'nav-dashboard',
+        path: '/dashboard',
+        label: 'แดชบอร์ดผู้บริหาร',
+        icon: LayoutDashboard,
+        routeCheck: '/dashboard',
+      },
+      {
+        id: 'nav-history',
+        path: '/history',
+        label: 'ประวัติคิวและบริการ',
+        icon: History,
+        routeCheck: '/history',
+      },
+    ],
   },
   {
-    path: '/history',
-    label: 'ประวัติรับบริการ',
-    sublabel: 'Patient & Queue History',
-    icon: History,
+    id: 'group-interop',
+    title: 'เชื่อมโยงข้อมูลและ PDPA',
+    items: [
+      {
+        id: 'nav-cross-lab',
+        path: '/cross-lab/search',
+        label: 'ผล Lab ข้ามโรงพยาบาล',
+        icon: FlaskConical,
+        routeCheck: '/cross-lab/search',
+      },
+      {
+        id: 'nav-audit',
+        path: '/cross-lab/audit-log',
+        label: 'ประวัติการเข้าถึงข้อมูล',
+        icon: ShieldCheck,
+        routeCheck: '/cross-lab/audit-log',
+      },
+    ],
   },
   {
-    path: '/cross-lab/search',
-    label: 'ผล Lab ข้าม รพ.',
-    sublabel: 'Cross-Hospital Lab',
-    icon: FlaskConical,
-  },
-  {
-    path: '/cross-lab/audit-log',
-    label: 'ประวัติการเข้าถึงข้อมูล',
-    sublabel: 'PDPA Audit Log',
-    icon: ShieldCheck,
-  },
-  {
-    path: '/settings/quota',
-    label: 'ตั้งค่าสล็อตและโควตา',
-    sublabel: 'Slots & Doctor Quota',
-    icon: SlidersHorizontal,
-  },
-  {
-    path: '/settings/sla',
-    label: 'ตั้งค่าเกณฑ์ SLA',
-    sublabel: 'SLA Threshold Config',
-    icon: Clock,
+    id: 'group-settings',
+    title: 'ตั้งค่าระบบ',
+    items: [
+      {
+        id: 'nav-quota',
+        path: '/settings/quota',
+        label: 'ตารางแพทย์และโควตา',
+        icon: CalendarClock,
+        routeCheck: '/settings/quota',
+      },
+      {
+        id: 'nav-sla',
+        path: '/settings/sla',
+        label: 'ตั้งค่าเกณฑ์ SLA',
+        icon: Clock,
+        routeCheck: '/settings/sla',
+      },
+    ],
   },
 ];
+
+const TIMEFRAME_LABELS: Record<string, string> = {
+  today: 'วันนี้ (เรียลไทม์)',
+  yesterday: 'เมื่อวาน',
+  '7d': 'ย้อนหลัง 7 วัน',
+  '30d': 'ย้อนหลัง 30 วัน',
+  month: 'เดือนนี้',
+  custom: 'กำหนดวันที่เอง',
+};
+
+const PAGE_HEADER_META: Record<string, { group: string; title: string }> = {
+  '/dashboard': {
+    group: 'ภาพรวมและบริการ',
+    title: 'แดชบอร์ดผู้บริหาร — ติดตามบริการและคิวเรียลไทม์ (89 รพ. เขตสุขภาพที่ 9)',
+  },
+  '/history': {
+    group: 'ภาพรวมและบริการ',
+    title: 'ประวัติคิวและบริการ',
+  },
+  '/cross-lab/search': {
+    group: 'เชื่อมโยงข้อมูลและ PDPA',
+    title: 'ผล Lab ข้ามโรงพยาบาล',
+  },
+  '/cross-lab/viewer': {
+    group: 'เชื่อมโยงข้อมูลและ PDPA',
+    title: 'ผล Lab ข้ามโรงพยาบาล • รายละเอียดผลตรวจ',
+  },
+  '/cross-lab/audit-log': {
+    group: 'เชื่อมโยงข้อมูลและ PDPA',
+    title: 'ประวัติการเข้าถึงข้อมูล (PDPA Audit Log)',
+  },
+  '/settings/quota': {
+    group: 'ตั้งค่าระบบ',
+    title: 'ตารางแพทย์และโควตา',
+  },
+  '/settings/sla': {
+    group: 'ตั้งค่าระบบ',
+    title: 'ตั้งค่าเกณฑ์ SLA',
+  },
+};
 
 export function LayoutShell() {
   const {
@@ -71,16 +144,36 @@ export function LayoutShell() {
     role,
     setRole,
     logout,
-    selectedHospital,
     canAccessRoute,
+    hospitals,
+    selectedHospitalId,
+    setSelectedHospitalId,
+    provinceFilter,
+    setProvinceFilter,
+    levelFilter,
+    setLevelFilter,
+    timeframeFilter,
+    setTimeframeFilter,
+    selectedDate,
+    setSelectedDate,
   } = usePortal();
+
+  const individualHospitals = hospitals.filter((h) => h.id !== 'hosp-all');
+  const hospitalsInSelectedProvince =
+    provinceFilter === 'all'
+      ? individualHospitals
+      : individualHospitals.filter((h) => h.province === provinceFilter);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const dateInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
-  const visibleNavItems = NAV_ITEMS.filter((item) => canAccessRoute(item.path));
+  const visibleNavGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => canAccessRoute(item.routeCheck)),
+  })).filter((group) => group.items.length > 0);
 
   const handleRoleChange = (newRole: UserRole) => {
     setRole(newRole);
@@ -99,21 +192,25 @@ export function LayoutShell() {
     <div className="flex h-full flex-col bg-[#003B73] text-white">
       {/* Brand Header */}
       <div
-        className={`flex items-center border-b border-white/15 py-4 ${
-          collapsed ? 'flex-col gap-2.5 px-2' : 'justify-between px-5'
+        className={`flex border-b border-white/15 py-4 ${
+          collapsed
+            ? 'flex-col items-center gap-2.5 px-2'
+            : 'items-start justify-between gap-2 px-4'
         }`}
       >
-        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3 min-w-0'}`}>
+        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-2.5'}`}>
           <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-1 shadow-sm">
-            <img src={R9_LOGO_DATA_URI} alt="R9 Health Connect Logo" className="h-full w-full object-contain" />
+            <img
+              src={R9_LOGO_DATA_URI}
+              alt="R9 Health Connect Logo"
+              className="h-full w-full object-contain"
+            />
           </div>
           {!collapsed && (
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold leading-tight tracking-tight text-white">
-                R9 Health Connect
-              </p>
-              <p className="mt-0.5 truncate text-[11px] text-sky-200/90">
-                เขตสุขภาพที่ 9 • 89 รพ.รัฐ
+            <div>
+              <p className="text-sm font-bold tracking-tight text-white">R9 HEALTH CONNECT</p>
+              <p className="mt-0.5 text-[11px] leading-tight text-slate-300">
+                ระบบเชื่อมโยงข้อมูล เขตสุขภาพที่ 9 • 89 รพ.
               </p>
             </div>
           )}
@@ -123,7 +220,7 @@ export function LayoutShell() {
         <button
           type="button"
           onClick={() => setSidebarCollapsed((prev) => !prev)}
-          className="hidden rounded-md p-1.5 text-sky-200 transition hover:bg-white/10 hover:text-white lg:inline-flex"
+          className="hidden shrink-0 rounded-md p-1.5 text-sky-200 transition-colors duration-150 hover:bg-white/10 hover:text-white lg:inline-flex"
           title={collapsed ? 'ขยายแถบเมนู (Expand)' : 'ย่อแถบเมนู (Collapse)'}
           aria-label={collapsed ? 'ขยายแถบเมนู' : 'ย่อแถบเมนู'}
         >
@@ -146,164 +243,331 @@ export function LayoutShell() {
       </div>
 
       {/* Navigation */}
-      <nav className={`flex-1 space-y-1 py-4 ${collapsed ? 'px-2' : 'px-3'}`}>
-        {!collapsed && (
-          <p className="mb-2 px-2 text-[11px] font-medium uppercase tracking-wider text-sky-200/70">
-            เมนูบริหารจัดการ
-          </p>
-        )}
-        {visibleNavItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              title={collapsed ? item.label : undefined}
-              onClick={() => setMobileMenuOpen(false)}
-              className={({ isActive }) =>
-                `group flex items-center rounded-lg text-sm transition ${
-                  collapsed ? 'justify-center px-2 py-2.5' : 'items-start gap-3 px-3 py-2.5'
-                } ${
-                  isActive
-                    ? 'bg-[#00856A] text-white shadow-sm'
-                    : 'text-sky-100 hover:bg-white/10 hover:text-white'
-                }`
-              }
-            >
-              <Icon className={`shrink-0 ${collapsed ? 'h-5 w-5' : 'mt-0.5 h-4 w-4'}`} />
-              {!collapsed && (
-                <div className="min-w-0">
-                  <p className="truncate font-medium leading-snug">{item.label}</p>
-                  <p className="truncate text-[11px] opacity-75">{item.sublabel}</p>
-                </div>
-              )}
-            </NavLink>
-          );
-        })}
-
-        {!collapsed && !canAccessRoute('/settings/sla') && (
-          <div className="mt-4 rounded-lg border border-white/10 bg-[#002850]/60 px-3 py-2.5 text-xs text-sky-200/80">
-            <p className="font-medium text-sky-100">จำกัดสิทธิ์ตามบทบาท</p>
-            <p className="mt-0.5 leading-relaxed">
-              เมนูตั้งค่าเกณฑ์ SLA สงวนสิทธิ์เฉพาะผู้บริหารและผู้ดูแลระบบ
-            </p>
+      <nav
+        aria-label="เมนูหลัก"
+        className={`flex-1 overflow-y-auto py-4 ${collapsed ? 'space-y-2 px-2' : 'space-y-5 px-3'}`}
+      >
+        {visibleNavGroups.map((group, groupIndex) => (
+          <div key={group.id}>
+            {!collapsed ? (
+              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-sky-200/75">
+                {group.title}
+              </p>
+            ) : (
+              groupIndex > 0 && <div className="mx-auto my-2 h-px w-8 bg-white/15" />
+            )}
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.id}
+                    to={item.path}
+                    title={collapsed ? item.label : undefined}
+                    aria-label={collapsed ? item.label : undefined}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={({ isActive }) =>
+                      `flex min-h-[38px] items-center rounded-lg py-2 text-[13px] font-medium transition-colors duration-150 ${
+                        collapsed ? 'justify-center px-2' : 'gap-2.5 px-2.5'
+                      } ${
+                        isActive
+                          ? 'bg-[#00856A] text-white shadow-sm ring-1 ring-white/15'
+                          : 'text-sky-100 hover:bg-white/10 hover:text-white'
+                      }`
+                    }
+                  >
+                    <Icon className={`shrink-0 ${collapsed ? 'h-5 w-5' : 'h-4 w-4'}`} />
+                    {!collapsed && <span className="truncate leading-snug">{item.label}</span>}
+                  </NavLink>
+                );
+              })}
+            </div>
           </div>
-        )}
+        ))}
       </nav>
 
-      {/* Footer Logout */}
-      <div className={`border-t border-white/15 ${collapsed ? 'p-2' : 'p-4'}`}>
-        <button
-          type="button"
-          onClick={handleLogout}
-          title={collapsed ? 'ออกจากระบบ (Logout)' : undefined}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/5 px-3 py-2 text-xs font-medium text-sky-100 transition hover:bg-white/15 hover:text-white"
-        >
-          <LogOut className="h-4 w-4 shrink-0" />
-          {!collapsed && <span>ออกจากระบบ (Logout)</span>}
-        </button>
+      {/* Bottom User Profile Card */}
+      <div className={`border-t border-white/15 ${collapsed ? 'p-2' : 'p-3.5'}`}>
+        {collapsed ? (
+          <div className="flex flex-col items-center gap-2">
+            <div
+              title={`${user.name} • ${user.position}`}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#00856A] text-xs font-bold text-white"
+            >
+              {user.avatarInitials}
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="ออกจากระบบ (Logout)"
+              aria-label="ออกจากระบบ"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-[#002850]/80 text-sky-200 transition hover:bg-white/10 hover:text-white"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-white/15 bg-[#002850]/80 p-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#00856A] text-xs font-bold text-white">
+                {user.avatarInitials}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-white">{user.name}</p>
+                <p className="truncate text-[11px] text-slate-300">{user.position}</p>
+              </div>
+            </div>
+            <div className="mt-2.5 flex items-center justify-between gap-2">
+              <span className="rounded-full border border-emerald-400/40 bg-[#00856A]/25 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-200">
+                {ROLE_META[role].shortLabel}
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-sky-200 transition hover:bg-white/10 hover:text-white"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                ออก
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 
   return (
     <div className="flex min-h-screen overflow-x-hidden bg-[#F8FAFC] text-slate-900">
-      {/* Desktop Sidebar (Collapsible) */}
+      {/* Skip to Main Content (Keyboard Accessibility) */}
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-lg bg-[#00856A] px-4 py-2 text-xs font-semibold text-white shadow-lg focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        ข้ามไปยังเนื้อหาหลัก
+      </a>
+
+      {/* Fixed Left Sidebar (Collapsible w-64 <-> w-[76px] on lg+) */}
       <aside
-        className={`hidden shrink-0 transition-all duration-200 lg:block ${
-          sidebarCollapsed ? 'w-[76px]' : 'w-[232px]'
+        className={`hidden shrink-0 transition-all duration-200 lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:block ${
+          sidebarCollapsed ? 'w-[76px]' : 'w-64'
         }`}
       >
         {renderSidebar(sidebarCollapsed)}
       </aside>
 
-      {/* Mobile Sidebar Overlay */}
+      {/* Mobile Sidebar Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-40 flex lg:hidden">
+        <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
             className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-50 w-72 max-w-[85vw]">{renderSidebar(false)}</aside>
+          <aside className="relative z-10 w-64 max-w-[85vw]">{renderSidebar(false)}</aside>
         </div>
       )}
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Header */}
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E2E8F0] bg-white px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="shrink-0 rounded-lg border border-[#E2E8F0] p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
-              aria-label="เปิดเมนูนำทาง"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="truncate text-xs font-semibold uppercase tracking-wider text-[#003B73]">
-                  {selectedHospital.name}
-                </span>
-                {selectedHospital.id !== 'hosp-all' && (
-                  <span className="hidden shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 md:inline-block">
-                    {selectedHospital.level}
-                  </span>
+      <div
+        className={`flex min-w-0 flex-1 flex-col transition-all duration-200 ${
+          sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-64'
+        }`}
+      >
+        {/* Top Header & Global Filter Controls */}
+        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-700 transition-colors duration-150 hover:bg-slate-50 lg:hidden"
+                aria-label="เปิดเมนูนำทาง"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <div className="min-w-0">
+                {(() => {
+                  const meta = PAGE_HEADER_META[location.pathname] ?? PAGE_HEADER_META['/dashboard'];
+                  return (
+                    <>
+                      <div className="flex items-center gap-1 text-[11px] font-semibold text-[#00856A]">
+                        <span>{meta.group}</span>
+                        <ChevronRight className="h-3 w-3" />
+                      </div>
+                      <h1 className="truncate text-sm font-bold text-slate-900 sm:text-base">
+                        {meta.title}
+                      </h1>
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
+
+            {/* Right Filter Controls */}
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={provinceFilter}
+                onChange={(e) => {
+                  setProvinceFilter(e.target.value);
+                  setSelectedHospitalId('hosp-all');
+                }}
+                aria-label="เลือกจังหวัด"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A]"
+              >
+                <option value="all">จังหวัด: ทั้งหมด (4 จังหวัด)</option>
+                <option value="นครราชสีมา">นครราชสีมา (33 รพ.)</option>
+                <option value="บุรีรัมย์">บุรีรัมย์ (23 รพ.)</option>
+                <option value="สุรินทร์">สุรินทร์ (17 รพ.)</option>
+                <option value="ชัยภูมิ">ชัยภูมิ (16 รพ.)</option>
+              </select>
+
+              {/* Hospital Level Filter */}
+              <select
+                value={levelFilter}
+                onChange={(e) => {
+                  setLevelFilter(e.target.value);
+                  setSelectedHospitalId('hosp-all');
+                }}
+                aria-label="เลือกระดับโรงพยาบาล"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A]"
+              >
+                <option value="all">ระดับ รพ.: ทุกระดับ</option>
+                <option value="รพศ.">โรงพยาบาลศูนย์ (รพศ.)</option>
+                <option value="รพท.">โรงพยาบาลทั่วไป (รพท.)</option>
+                <option value="รพช.">โรงพยาบาลชุมชน (รพช.)</option>
+              </select>
+
+              {/* Filter #2: Hospital Selector (filtered by selected Province) */}
+              <select
+                value={selectedHospitalId}
+                onChange={(e) => setSelectedHospitalId(e.target.value)}
+                aria-label="เลือกโรงพยาบาลในเขตหรือจังหวัดที่เลือก"
+                className="max-w-[230px] truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A] sm:max-w-[260px]"
+              >
+                <option value="hosp-all">
+                  {provinceFilter === 'all'
+                    ? `โรงพยาบาล: ทั้งหมด (${individualHospitals.length} แห่ง)`
+                    : `ทุก รพ. ใน จ.${provinceFilter} (${hospitalsInSelectedProvince.length} แห่ง)`}
+                </option>
+                {provinceFilter === 'all'
+                  ? (['นครราชสีมา', 'บุรีรัมย์', 'สุรินทร์', 'ชัยภูมิ'] as const).map((prov) => {
+                      const list = individualHospitals.filter((h) => h.province === prov);
+                      return (
+                        <optgroup key={prov} label={`จ.${prov} (${list.length} แห่ง)`}>
+                          {list.map((h) => (
+                            <option key={h.id} value={h.id}>
+                              {h.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      );
+                    })
+                  : hospitalsInSelectedProvince.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {h.name}
+                      </option>
+                    ))}
+              </select>
+
+              {/* Filter #3: Timeframe & Custom Date Picker */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <select
+                  value={timeframeFilter}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setTimeframeFilter(value);
+                    if (value === 'custom') {
+                      window.requestAnimationFrame(() => {
+                        const el = dateInputRef.current;
+                        if (!el) return;
+                        el.focus();
+                        try {
+                          el.showPicker?.();
+                        } catch {
+                          // Fallback for browsers that restrict programmatic showPicker
+                        }
+                      });
+                    }
+                  }}
+                  aria-label="เลือกช่วงเวลาหรือวันที่"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A]"
+                >
+                  <option value="today">วันนี้ (เรียลไทม์)</option>
+                  <option value="yesterday">เมื่อวาน</option>
+                  <option value="7d">ย้อนหลัง 7 วัน</option>
+                  <option value="30d">ย้อนหลัง 30 วัน</option>
+                  <option value="month">เดือนนี้</option>
+                  <option value="custom">เลือกวันที่เอง...</option>
+                </select>
+
+                {timeframeFilter === 'custom' && (
+                  <input
+                    ref={dateInputRef}
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    onClick={(e) => {
+                      try {
+                        e.currentTarget.showPicker?.();
+                      } catch {
+                        // Ignore if already open or unsupported
+                      }
+                    }}
+                    aria-label="เลือกวันที่ที่ต้องการดูข้อมูล"
+                    className="tabular-nums rounded-lg border border-[#00856A] bg-emerald-50/40 px-2.5 py-1 text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-[#00856A]/20"
+                  />
                 )}
               </div>
-              <p className="truncate text-[11px] text-slate-500 sm:text-xs">
-                ระบบบริหารจัดการคิวและนัดหมายกลาง เขตสุขภาพที่ 9 (MOPH R9)
-              </p>
+
+              {/* Demo Role Switcher */}
+              <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-sky-50/70 px-2.5 py-1.5">
+                <Shield className="h-3.5 w-3.5 shrink-0 text-[#003B73]" />
+                <select
+                  id="demo-role-switcher"
+                  value={role}
+                  onChange={(e) => handleRoleChange(e.target.value as UserRole)}
+                  aria-label="Demo Role Switcher"
+                  className="bg-transparent text-xs font-semibold text-[#003B73] outline-none"
+                >
+                  <option value="executive">ผู้บริหาร (Executive)</option>
+                  <option value="opd_staff">หัวหน้าแผนก (OPD Staff)</option>
+                  <option value="physician">แพทย์ (Physician)</option>
+                  <option value="nurse_pharmacist">พยาบาล / เภสัชกร</option>
+                  <option value="it_admin">ผู้ดูแลระบบ / DPO</option>
+                </select>
+              </div>
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
-            {/* Demo Role Switcher */}
-            <div className="flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-slate-50 px-2 py-1.5 sm:gap-2 sm:px-2.5">
-              <Shield className="h-3.5 w-3.5 shrink-0 text-[#003B73]" />
-              <label
-                htmlFor="demo-role-switcher"
-                className="hidden text-xs font-medium text-slate-600 sm:inline"
-              >
-                Demo Role:
-              </label>
-              <select
-                id="demo-role-switcher"
-                value={role}
-                onChange={(e) => handleRoleChange(e.target.value as UserRole)}
-                className="max-w-[140px] truncate bg-transparent text-xs font-semibold text-[#003B73] outline-none sm:max-w-none"
-              >
-                <option value="executive">ผู้บริหาร (Executive)</option>
-                <option value="opd_staff">หัวหน้าแผนก (OPD Staff)</option>
-                <option value="physician">แพทย์ (Physician)</option>
-                <option value="nurse_pharmacist">พยาบาล / เภสัชกร</option>
-                <option value="it_admin">ผู้ดูแลระบบ / DPO</option>
-              </select>
-            </div>
+          {/* Sub-header Live Status Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-4 py-1.5 text-[11px] sm:px-6">
+            <span className="inline-flex items-center gap-1.5 text-slate-600">
+              <Activity className="h-3.5 w-3.5 text-[#003B73]" />
+              เขตสุขภาพที่ 9 (นครชัยบุรินทร์) • ข้อมูลบูรณาการ HIS &amp; MOPH PHR
+            </span>
 
-            {/* Logged-in User Info */}
-            <div className="flex items-center gap-2.5 border-l border-[#E2E8F0] pl-2.5 sm:pl-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#003B73] text-xs font-semibold text-white sm:h-9 sm:w-9">
-                {user.avatarInitials}
-              </div>
-              <div className="hidden text-left sm:block">
-                <div className="flex items-center gap-2">
-                  <p className="text-xs font-semibold text-slate-900">{user.name}</p>
-                  <span
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${ROLE_META[role].badgeClass}`}
-                  >
-                    {ROLE_META[role].shortLabel}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500">{user.position}</p>
-              </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-medium text-slate-700">
+                ช่วงเวลา:{' '}
+                {timeframeFilter === 'custom'
+                  ? `วันที่ ${selectedDate}`
+                  : (TIMEFRAME_LABELS[timeframeFilter] ?? 'วันนี้ (เรียลไทม์)')}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#10B981] opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#10B981]" />
+                </span>
+                89/89 รพ. Online (100%)
+              </span>
+              <span className="tabular-nums font-medium text-slate-500">
+                อัปเดตล่าสุด: 17:30 น.
+              </span>
             </div>
           </div>
         </header>
 
         {/* Page Body */}
-        <main className="min-w-0 flex-1 p-3 sm:p-6">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none sm:p-5">
           <Outlet />
         </main>
       </div>
