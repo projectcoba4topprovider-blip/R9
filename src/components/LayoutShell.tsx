@@ -1,7 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Activity,
   CalendarClock,
   ChevronRight,
   Clock,
@@ -12,11 +11,17 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Pencil,
   Shield,
   ShieldCheck,
+  UserCog,
   X,
 } from 'lucide-react';
 import { R9_LOGO_DATA_URI } from '../assets/r9Logo';
+import { MultiLevelSelect } from './MultiLevelSelect';
+import { MultiProvinceSelect } from './MultiProvinceSelect';
+import { SearchableHospitalSelect } from './SearchableHospitalSelect';
+import { UserProfileModal } from './UserProfileModal';
 import { usePortal } from '../context/PortalContext';
 import { ROLE_META } from '../data/mockData';
 import type { UserRole } from '../types/portal';
@@ -94,18 +99,16 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Clock,
         routeCheck: '/settings/sla',
       },
+      {
+        id: 'nav-users',
+        path: '/settings/users',
+        label: 'จัดการผู้ใช้งานและสิทธิ์',
+        icon: UserCog,
+        routeCheck: '/settings/users',
+      },
     ],
   },
 ];
-
-const TIMEFRAME_LABELS: Record<string, string> = {
-  today: 'วันนี้ (เรียลไทม์)',
-  yesterday: 'เมื่อวาน',
-  '7d': 'ย้อนหลัง 7 วัน',
-  '30d': 'ย้อนหลัง 30 วัน',
-  month: 'เดือนนี้',
-  custom: 'กำหนดวันที่เอง',
-};
 
 const PAGE_HEADER_META: Record<string, { group: string; title: string }> = {
   '/dashboard': {
@@ -136,6 +139,24 @@ const PAGE_HEADER_META: Record<string, { group: string; title: string }> = {
     group: 'ตั้งค่าระบบ',
     title: 'ตั้งค่าเกณฑ์ SLA',
   },
+  '/settings/users': {
+    group: 'ตั้งค่าระบบ',
+    title: 'จัดการผู้ใช้งานและสิทธิ์การเข้าถึง',
+  },
+};
+
+const HEADER_FILTER_CONFIG: Record<
+  string,
+  { province: boolean; level: boolean; hospital: boolean; timeframe: boolean }
+> = {
+  '/dashboard': { province: true, level: true, hospital: true, timeframe: true },
+  '/history': { province: false, level: false, hospital: true, timeframe: false },
+  '/cross-lab/search': { province: false, level: false, hospital: false, timeframe: false },
+  '/cross-lab/viewer': { province: false, level: false, hospital: false, timeframe: false },
+  '/cross-lab/audit-log': { province: false, level: false, hospital: false, timeframe: false },
+  '/settings/quota': { province: false, level: false, hospital: true, timeframe: false },
+  '/settings/sla': { province: false, level: false, hospital: true, timeframe: false },
+  '/settings/users': { province: false, level: false, hospital: false, timeframe: false },
 };
 
 export function LayoutShell() {
@@ -146,7 +167,8 @@ export function LayoutShell() {
     logout,
     canAccessRoute,
     hospitals,
-    selectedHospitalId,
+    selectedHospitalIds,
+    setSelectedHospitalIds,
     setSelectedHospitalId,
     provinceFilter,
     setProvinceFilter,
@@ -159,13 +181,10 @@ export function LayoutShell() {
   } = usePortal();
 
   const individualHospitals = hospitals.filter((h) => h.id !== 'hosp-all');
-  const hospitalsInSelectedProvince =
-    provinceFilter === 'all'
-      ? individualHospitals
-      : individualHospitals.filter((h) => h.province === provinceFilter);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const dateInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -290,12 +309,23 @@ export function LayoutShell() {
       <div className={`border-t border-white/15 ${collapsed ? 'p-2' : 'p-3.5'}`}>
         {collapsed ? (
           <div className="flex flex-col items-center gap-2">
-            <div
-              title={`${user.name} • ${user.position}`}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#00856A] text-xs font-bold text-white"
+            <button
+              type="button"
+              onClick={() => setProfileModalOpen(true)}
+              title={`${user.name} • ${user.position} (คลิกเพื่อดู/แก้ไขโปรไฟล์)`}
+              aria-label="เปิดข้อมูลบัญชีผู้ใช้งาน"
+              className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#00856A] text-xs font-bold text-white ring-2 ring-transparent transition hover:ring-emerald-300/70"
             >
-              {user.avatarInitials}
-            </div>
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.name}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                user.avatarInitials
+              )}
+            </button>
             <button
               type="button"
               onClick={handleLogout}
@@ -307,15 +337,36 @@ export function LayoutShell() {
             </button>
           </div>
         ) : (
-          <div className="rounded-xl border border-white/15 bg-[#002850]/80 p-3">
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => setProfileModalOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setProfileModalOpen(true);
+              }
+            }}
+            title="คลิกเพื่อดูและแก้ไขข้อมูลบัญชีผู้ใช้งาน"
+            className="group cursor-pointer rounded-xl border border-white/15 bg-[#002850]/80 p-3 transition hover:border-emerald-400/50 hover:bg-[#002f5e]"
+          >
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#00856A] text-xs font-bold text-white">
-                {user.avatarInitials}
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#00856A] text-xs font-bold text-white ring-2 ring-transparent transition group-hover:ring-emerald-300/60">
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  user.avatarInitials
+                )}
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-bold text-white">{user.name}</p>
                 <p className="truncate text-[11px] text-slate-300">{user.position}</p>
               </div>
+              <Pencil className="h-3.5 w-3.5 shrink-0 text-sky-300/70 opacity-0 transition group-hover:opacity-100" />
             </div>
             <div className="mt-2.5 flex items-center justify-between gap-2">
               <span className="rounded-full border border-emerald-400/40 bg-[#00856A]/25 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-200">
@@ -323,7 +374,10 @@ export function LayoutShell() {
               </span>
               <button
                 type="button"
-                onClick={handleLogout}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleLogout();
+                }}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-sky-200 transition hover:bg-white/10 hover:text-white"
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -402,167 +456,117 @@ export function LayoutShell() {
               </div>
             </div>
 
-            {/* Right Filter Controls */}
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={provinceFilter}
-                onChange={(e) => {
-                  setProvinceFilter(e.target.value);
-                  setSelectedHospitalId('hosp-all');
-                }}
-                aria-label="เลือกจังหวัด"
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A]"
-              >
-                <option value="all">จังหวัด: ทั้งหมด (4 จังหวัด)</option>
-                <option value="นครราชสีมา">นครราชสีมา (33 รพ.)</option>
-                <option value="บุรีรัมย์">บุรีรัมย์ (23 รพ.)</option>
-                <option value="สุรินทร์">สุรินทร์ (17 รพ.)</option>
-                <option value="ชัยภูมิ">ชัยภูมิ (16 รพ.)</option>
-              </select>
+            {/* Right Filter Controls (contextual per active menu) */}
+            {(() => {
+              const fc = HEADER_FILTER_CONFIG[location.pathname] ?? HEADER_FILTER_CONFIG['/dashboard'];
+              return (
+                <div className="flex flex-wrap items-center gap-2">
+                  {fc.province && (
+                    <MultiProvinceSelect
+                      selected={provinceFilter}
+                      onChange={(next) => {
+                        setProvinceFilter(next);
+                        setSelectedHospitalId('hosp-all');
+                      }}
+                    />
+                  )}
 
-              {/* Hospital Level Filter */}
-              <select
-                value={levelFilter}
-                onChange={(e) => {
-                  setLevelFilter(e.target.value);
-                  setSelectedHospitalId('hosp-all');
-                }}
-                aria-label="เลือกระดับโรงพยาบาล"
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A]"
-              >
-                <option value="all">ระดับ รพ.: ทุกระดับ</option>
-                <option value="รพศ.">โรงพยาบาลศูนย์ (รพศ.)</option>
-                <option value="รพท.">โรงพยาบาลทั่วไป (รพท.)</option>
-                <option value="รพช.">โรงพยาบาลชุมชน (รพช.)</option>
-              </select>
+                  {fc.level && (
+                    <MultiLevelSelect
+                      selected={levelFilter}
+                      onChange={(next) => {
+                        setLevelFilter(next);
+                        setSelectedHospitalId('hosp-all');
+                      }}
+                    />
+                  )}
 
-              {/* Filter #2: Hospital Selector (filtered by selected Province) */}
-              <select
-                value={selectedHospitalId}
-                onChange={(e) => setSelectedHospitalId(e.target.value)}
-                aria-label="เลือกโรงพยาบาลในเขตหรือจังหวัดที่เลือก"
-                className="max-w-[230px] truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A] sm:max-w-[260px]"
-              >
-                <option value="hosp-all">
-                  {provinceFilter === 'all'
-                    ? `โรงพยาบาล: ทั้งหมด (${individualHospitals.length} แห่ง)`
-                    : `ทุก รพ. ใน จ.${provinceFilter} (${hospitalsInSelectedProvince.length} แห่ง)`}
-                </option>
-                {provinceFilter === 'all'
-                  ? (['นครราชสีมา', 'บุรีรัมย์', 'สุรินทร์', 'ชัยภูมิ'] as const).map((prov) => {
-                      const list = individualHospitals.filter((h) => h.province === prov);
-                      return (
-                        <optgroup key={prov} label={`จ.${prov} (${list.length} แห่ง)`}>
-                          {list.map((h) => (
-                            <option key={h.id} value={h.id}>
-                              {h.name}
-                            </option>
-                          ))}
-                        </optgroup>
-                      );
-                    })
-                  : hospitalsInSelectedProvince.map((h) => (
-                      <option key={h.id} value={h.id}>
-                        {h.name}
-                      </option>
-                    ))}
-              </select>
-
-              {/* Filter #3: Timeframe & Custom Date Picker */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <select
-                  value={timeframeFilter}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setTimeframeFilter(value);
-                    if (value === 'custom') {
-                      window.requestAnimationFrame(() => {
-                        const el = dateInputRef.current;
-                        if (!el) return;
-                        el.focus();
-                        try {
-                          el.showPicker?.();
-                        } catch {
-                          // Fallback for browsers that restrict programmatic showPicker
-                        }
-                      });
-                    }
-                  }}
-                  aria-label="เลือกช่วงเวลาหรือวันที่"
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A]"
-                >
-                  <option value="today">วันนี้ (เรียลไทม์)</option>
-                  <option value="yesterday">เมื่อวาน</option>
-                  <option value="7d">ย้อนหลัง 7 วัน</option>
-                  <option value="30d">ย้อนหลัง 30 วัน</option>
-                  <option value="month">เดือนนี้</option>
-                  <option value="custom">เลือกวันที่เอง...</option>
-                </select>
-
-                {timeframeFilter === 'custom' && (
-                  <input
-                    ref={dateInputRef}
-                    type="date"
-                    value={selectedDate}
-                    onChange={(e) => setSelectedDate(e.target.value)}
-                    onClick={(e) => {
-                      try {
-                        e.currentTarget.showPicker?.();
-                      } catch {
-                        // Ignore if already open or unsupported
+                  {fc.hospital && (
+                    <SearchableHospitalSelect
+                      hospitals={
+                        levelFilter.length === 0
+                          ? individualHospitals
+                          : individualHospitals.filter((h) =>
+                              levelFilter.some((lvl) => h.level.includes(lvl)),
+                            )
                       }
-                    }}
-                    aria-label="เลือกวันที่ที่ต้องการดูข้อมูล"
-                    className="tabular-nums rounded-lg border border-[#00856A] bg-emerald-50/40 px-2.5 py-1 text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-[#00856A]/20"
-                  />
-                )}
-              </div>
+                      provinceFilter={provinceFilter}
+                      selectedIds={selectedHospitalIds}
+                      onChange={setSelectedHospitalIds}
+                    />
+                  )}
 
-              {/* Demo Role Switcher */}
-              <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-sky-50/70 px-2.5 py-1.5">
-                <Shield className="h-3.5 w-3.5 shrink-0 text-[#003B73]" />
-                <select
-                  id="demo-role-switcher"
-                  value={role}
-                  onChange={(e) => handleRoleChange(e.target.value as UserRole)}
-                  aria-label="Demo Role Switcher"
-                  className="bg-transparent text-xs font-semibold text-[#003B73] outline-none"
-                >
-                  <option value="executive">ผู้บริหาร (Executive)</option>
-                  <option value="opd_staff">หัวหน้าแผนก (OPD Staff)</option>
-                  <option value="physician">แพทย์ (Physician)</option>
-                  <option value="nurse_pharmacist">พยาบาล / เภสัชกร</option>
-                  <option value="it_admin">ผู้ดูแลระบบ / DPO</option>
-                </select>
-              </div>
-            </div>
-          </div>
+                  {fc.timeframe && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <select
+                        value={timeframeFilter}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setTimeframeFilter(value);
+                          if (value === 'custom') {
+                            window.requestAnimationFrame(() => {
+                              const el = dateInputRef.current;
+                              if (!el) return;
+                              el.focus();
+                              try {
+                                el.showPicker?.();
+                              } catch {
+                                // Fallback for browsers that restrict programmatic showPicker
+                              }
+                            });
+                          }
+                        }}
+                        aria-label="เลือกช่วงเวลาหรือวันที่"
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00856A]"
+                      >
+                        <option value="today">วันนี้ (เรียลไทม์)</option>
+                        <option value="yesterday">เมื่อวาน</option>
+                        <option value="7d">ย้อนหลัง 7 วัน</option>
+                        <option value="30d">ย้อนหลัง 30 วัน</option>
+                        <option value="month">เดือนนี้</option>
+                        <option value="custom">เลือกวันที่เอง...</option>
+                      </select>
 
-          {/* Sub-header Live Status Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-4 py-1.5 text-[11px] sm:px-6">
-            <span className="inline-flex items-center gap-1.5 text-slate-600">
-              <Activity className="h-3.5 w-3.5 text-[#003B73]" />
-              เขตสุขภาพที่ 9 (นครชัยบุรินทร์) • ข้อมูลบูรณาการ HIS &amp; MOPH PHR
-            </span>
+                      {timeframeFilter === 'custom' && (
+                        <input
+                          ref={dateInputRef}
+                          type="date"
+                          value={selectedDate}
+                          onChange={(e) => setSelectedDate(e.target.value)}
+                          onClick={(e) => {
+                            try {
+                              e.currentTarget.showPicker?.();
+                            } catch {
+                              // Ignore if already open or unsupported
+                            }
+                          }}
+                          aria-label="เลือกวันที่ที่ต้องการดูข้อมูล"
+                          className="tabular-nums rounded-lg border border-[#00856A] bg-emerald-50/40 px-2.5 py-1 text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-[#00856A]/20"
+                        />
+                      )}
+                    </div>
+                  )}
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-medium text-slate-700">
-                ช่วงเวลา:{' '}
-                {timeframeFilter === 'custom'
-                  ? `วันที่ ${selectedDate}`
-                  : (TIMEFRAME_LABELS[timeframeFilter] ?? 'วันนี้ (เรียลไทม์)')}
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#10B981] opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#10B981]" />
-                </span>
-                89/89 รพ. Online (100%)
-              </span>
-              <span className="tabular-nums font-medium text-slate-500">
-                อัปเดตล่าสุด: 17:30 น.
-              </span>
-            </div>
+                  {/* Demo Role Switcher (always visible for testing RBAC) */}
+                  <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-sky-50/70 px-2.5 py-1.5">
+                    <Shield className="h-3.5 w-3.5 shrink-0 text-[#003B73]" />
+                    <select
+                      id="demo-role-switcher"
+                      value={role}
+                      onChange={(e) => handleRoleChange(e.target.value as UserRole)}
+                      aria-label="Demo Role Switcher"
+                      className="bg-transparent text-xs font-semibold text-[#003B73] outline-none"
+                    >
+                      <option value="executive">ผู้บริหาร (Executive)</option>
+                      <option value="opd_staff">หัวหน้าแผนก (OPD Staff)</option>
+                      <option value="physician">แพทย์ (Physician)</option>
+                      <option value="nurse_pharmacist">พยาบาล / เภสัชกร</option>
+                      <option value="it_admin">ผู้ดูแลระบบ / DPO</option>
+                    </select>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </header>
 
@@ -571,6 +575,11 @@ export function LayoutShell() {
           <Outlet />
         </main>
       </div>
+
+      <UserProfileModal
+        isOpen={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+      />
     </div>
   );
 }

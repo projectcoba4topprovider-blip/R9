@@ -1,4 +1,4 @@
-import type { HospitalDomainMetrics } from '../types/portal';
+import type { HospitalDomainMetrics, JourneyStepWait, SatisfactionMetrics } from '../types/portal';
 import { R9_HOSPITALS } from './hospitalsR9';
 
 const INDIVIDUAL = R9_HOSPITALS.filter((h) => h.id !== 'hosp-all');
@@ -32,6 +32,7 @@ const erTotal = distributeExact(4120, weights);
 const erRedPink = distributeExact(618, weights);
 const crossLabViews = distributeExact(1420, weights);
 const labSavings = distributeExact(147000, weights);
+const csatResponses = distributeExact(8420, weights);
 
 export const HOSPITAL_DOMAIN_METRICS: HospitalDomainMetrics[] = INDIVIDUAL.map((h, i) => {
   const isRps = h.level.includes('รพศ.');
@@ -97,6 +98,90 @@ export const HOSPITAL_DOMAIN_METRICS: HospitalDomainMetrics[] = INDIVIDUAL.map((
       gatewayOnline: true,
       breakGlassCount: isRps ? 1 : i === 42 ? 1 : 0,
     },
+    satisfaction: (() => {
+      const totalResponses = Math.max(1, csatResponses[i]);
+      const ratingBase = isRps
+        ? 4.52
+        : isRpt
+          ? 4.6 + ((i % 4) * 0.03)
+          : 4.74 + ((i % 5) * 0.02);
+      const averageRating = Number(Math.min(4.92, ratingBase).toFixed(2));
+      const p5 = isRps ? 0.65 : isRpt ? 0.71 : 0.79;
+      const p4 = isRps ? 0.23 : isRpt ? 0.2 : 0.16;
+      const p3 = isRps ? 0.08 : isRpt ? 0.06 : 0.035;
+      const p2 = isRps ? 0.025 : isRpt ? 0.02 : 0.01;
+      const c5 = Math.round(totalResponses * p5);
+      const c4 = Math.round(totalResponses * p4);
+      const c3 = Math.round(totalResponses * p3);
+      const c2 = Math.round(totalResponses * p2);
+      const c1 = Math.max(0, totalResponses - c5 - c4 - c3 - c2);
+      return {
+        averageRating,
+        totalResponses,
+        responseRatePct: Number((isRps ? 28.4 : isRpt ? 30.2 : 31.8 + (i % 4) * 0.5).toFixed(1)),
+        npsScore: isRps ? 54 : isRpt ? 61 + (i % 5) : 68 + (i % 6),
+        starDistribution: [
+          { stars: 5, count: c5, pct: Math.round((c5 / totalResponses) * 100) },
+          { stars: 4, count: c4, pct: Math.round((c4 / totalResponses) * 100) },
+          { stars: 3, count: c3, pct: Math.round((c3 / totalResponses) * 100) },
+          { stars: 2, count: c2, pct: Math.round((c2 / totalResponses) * 100) },
+          { stars: 1, count: c1, pct: Math.round((c1 / totalResponses) * 100) },
+        ],
+        categoryScores: {
+          webAppUsability: Number((isRps ? 4.78 : isRpt ? 4.8 : 4.84).toFixed(2)),
+          waitingTime: Number((isRps ? 4.02 : isRpt ? 4.22 : 4.46).toFixed(2)),
+          medicalCare: Number((isRps ? 4.74 : isRpt ? 4.78 : 4.82).toFixed(2)),
+          pharmacyAndPayment: Number((isRps ? 4.38 : isRpt ? 4.52 : 4.66).toFixed(2)),
+        },
+      };
+    })(),
+    journeySteps: [
+      {
+        key: 'registration',
+        stepNumber: 1,
+        label: 'ทำบัตร / เวชระเบียน',
+        timestampRange: 'เช็กอิน → ออกบัตรคิว',
+        avgMinutes: isRps ? 5 : isRpt ? 4 : 3,
+        slaTargetMinutes: 5,
+        departmentKey: 'screening',
+      },
+      {
+        key: 'screening',
+        stepNumber: 2,
+        label: 'ซักประวัติ / คัดกรอง',
+        timestampRange: 'ทำบัตร → วัดสัญญาณชีพ',
+        avgMinutes: isRps ? 9 : isRpt ? 7 : 5,
+        slaTargetMinutes: 10,
+        departmentKey: 'screening',
+      },
+      {
+        key: 'doctor',
+        stepNumber: 3,
+        label: 'รอตรวจ / พบแพทย์',
+        timestampRange: 'คัดกรอง → เรียกเข้าห้องตรวจ',
+        avgMinutes: isRps ? 32 : isRpt ? 22 : 15,
+        slaTargetMinutes: 20,
+        departmentKey: 'med',
+      },
+      {
+        key: 'finance',
+        stepNumber: 4,
+        label: 'การเงิน / ตรวจสอบสิทธิ์',
+        timestampRange: 'พบแพทย์ → ชำระเงิน/ยืนยันสิทธิ์',
+        avgMinutes: isRps ? 7 : isRpt ? 5 : 3,
+        slaTargetMinutes: 10,
+        departmentKey: 'finance',
+      },
+      {
+        key: 'pharmacy',
+        stepNumber: 5,
+        label: 'ห้องจ่ายยา',
+        timestampRange: 'การเงิน → เรียกจ่ายยา',
+        avgMinutes: isRps ? 16 : isRpt ? 12 : 8,
+        slaTargetMinutes: 15,
+        departmentKey: 'pharmacy',
+      },
+    ],
   };
 });
 
@@ -149,6 +234,8 @@ export interface AggregatedDomainSummary {
     onlineCount: number;
     breakGlassCount: number;
   };
+  satisfaction: SatisfactionMetrics;
+  journeySteps: JourneyStepWait[];
 }
 
 export function aggregateDomainMetrics(
@@ -266,5 +353,66 @@ export function aggregateDomainMetrics(
       onlineCount: subset.filter((m) => m.lab.gatewayOnline).length,
       breakGlassCount: subset.reduce((s, m) => s + m.lab.breakGlassCount, 0),
     },
+    satisfaction: (() => {
+      const totalResp = Math.max(
+        1,
+        subset.reduce((s, m) => s + m.satisfaction.totalResponses, 0),
+      );
+      const weightedAvg = (getter: (m: HospitalDomainMetrics) => number) =>
+        Number(
+          (
+            subset.reduce((s, m) => s + getter(m) * m.satisfaction.totalResponses, 0) /
+            totalResp
+          ).toFixed(2),
+        );
+      const starsList: (5 | 4 | 3 | 2 | 1)[] = [5, 4, 3, 2, 1];
+      const starDistribution = starsList.map((star) => {
+        const starCount = subset.reduce((s, m) => {
+          const found = m.satisfaction.starDistribution.find((d) => d.stars === star);
+          return s + (found?.count ?? 0);
+        }, 0);
+        return {
+          stars: star,
+          count: starCount,
+          pct: Number(((starCount / totalResp) * 100).toFixed(1)),
+        };
+      });
+      return {
+        averageRating: isAll89 ? 4.68 : weightedAvg((m) => m.satisfaction.averageRating),
+        totalResponses: totalResp,
+        responseRatePct: isAll89
+          ? 30.6
+          : Number(
+              (
+                subset.reduce((s, m) => s + m.satisfaction.responseRatePct, 0) / count
+              ).toFixed(1),
+            ),
+        npsScore: isAll89
+          ? 64
+          : Math.round(
+              subset.reduce(
+                (s, m) => s + m.satisfaction.npsScore * m.satisfaction.totalResponses,
+                0,
+              ) / totalResp,
+            ),
+        starDistribution,
+        categoryScores: {
+          webAppUsability: weightedAvg((m) => m.satisfaction.categoryScores.webAppUsability),
+          waitingTime: weightedAvg((m) => m.satisfaction.categoryScores.waitingTime),
+          medicalCare: weightedAvg((m) => m.satisfaction.categoryScores.medicalCare),
+          pharmacyAndPayment: weightedAvg((m) => m.satisfaction.categoryScores.pharmacyAndPayment),
+        },
+      };
+    })(),
+    journeySteps: (() => {
+      const template = subset[0]?.journeySteps ?? HOSPITAL_DOMAIN_METRICS[0].journeySteps;
+      return template.map((step, idx) => ({
+        ...step,
+        avgMinutes: Math.round(
+          subset.reduce((s, m) => s + (m.journeySteps[idx]?.avgMinutes ?? step.avgMinutes), 0) /
+            count,
+        ),
+      }));
+    })(),
   };
 }

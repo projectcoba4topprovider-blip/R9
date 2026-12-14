@@ -5,6 +5,7 @@ import {
   INITIAL_CLINIC_RULES,
   INITIAL_DOCTOR_SLOTS,
   INITIAL_HOSPITAL_CONFIG,
+  INITIAL_MANAGED_USERS,
   INITIAL_SLA_CONFIGS,
   ROLE_META,
 } from '../data/mockData';
@@ -19,6 +20,7 @@ import type {
   DoctorHourlySlot,
   Hospital,
   HospitalBaseConfig,
+  ManagedStaffUser,
   PdpaAuditLogEntry,
   ServicePointSLA,
   UserProfile,
@@ -36,18 +38,28 @@ interface ToastMessage {
 interface PortalContextValue {
   isAuthenticated: boolean;
   user: UserProfile;
+  updateCurrentUserProfile: (
+    patch: Partial<
+      Pick<
+        UserProfile,
+        'name' | 'position' | 'department' | 'licenseNumber' | 'email' | 'phone' | 'avatarUrl' | 'avatarInitials'
+      >
+    >,
+  ) => void;
   role: UserRole;
   setRole: (role: UserRole) => void;
   loginAsRole: (role: UserRole) => void;
   logout: () => void;
   selectedHospitalId: string;
   setSelectedHospitalId: (id: string) => void;
+  selectedHospitalIds: string[];
+  setSelectedHospitalIds: (ids: string[]) => void;
   selectedHospital: Hospital;
   hospitals: Hospital[];
-  provinceFilter: string;
-  setProvinceFilter: (prov: string) => void;
-  levelFilter: string;
-  setLevelFilter: (lvl: string) => void;
+  provinceFilter: string[];
+  setProvinceFilter: (prov: string[]) => void;
+  levelFilter: string[];
+  setLevelFilter: (lvl: string[]) => void;
   timeframeFilter: string;
   setTimeframeFilter: (tf: string) => void;
   selectedDate: string;
@@ -72,6 +84,17 @@ interface PortalContextValue {
     reason?: string,
   ) => void;
   unlockSensitiveLabs: (methodLabel: string) => void;
+  pendingApplicant: ManagedStaffUser | null;
+  managedUsers: ManagedStaffUser[];
+  loginAsPendingApplicant: () => void;
+  clearPendingApplicant: () => void;
+  addManagedUser: (
+    newUser: Omit<ManagedStaffUser, 'id' | 'cidMasked' | 'requestedOrUpdatedAt'>,
+  ) => void;
+  approveManagedUser: (userId: string) => void;
+  updateManagedUserRole: (userId: string, newRole: UserRole) => void;
+  toggleCrossLabAccess: (userId: string) => void;
+  toggleUserSuspended: (userId: string) => void;
   toast: ToastMessage | null;
   showToast: (title: string, description?: string) => void;
 }
@@ -81,9 +104,11 @@ const PortalContext = createContext<PortalContextValue | undefined>(undefined);
 export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [role, setRoleState] = useState<UserRole>('executive');
+  const [userProfiles, setUserProfiles] = useState<Record<UserRole, UserProfile>>(DEMO_USERS);
   const [selectedHospitalId, setSelectedHospitalId] = useState<string>('hosp-all');
-  const [provinceFilter, setProvinceFilter] = useState<string>('all');
-  const [levelFilter, setLevelFilter] = useState<string>('all');
+  const [selectedHospitalIds, setSelectedHospitalIdsState] = useState<string[]>([]);
+  const [provinceFilter, setProvinceFilter] = useState<string[]>([]);
+  const [levelFilter, setLevelFilter] = useState<string[]>([]);
   const [timeframeFilter, setTimeframeFilter] = useState<string>('today');
   const [selectedDate, setSelectedDate] = useState<string>('2026-12-12');
   const [slaConfigs, setSlaConfigs] = useState<ServicePointSLA[]>(INITIAL_SLA_CONFIGS);
@@ -94,6 +119,8 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [activeLabGrant, setActiveLabGrant] = useState<CrossLabAccessGrant>('Active Visit');
   const [sensitiveUnlocked, setSensitiveUnlocked] = useState(false);
   const [auditLogs, setAuditLogs] = useState<PdpaAuditLogEntry[]>(INITIAL_PDPA_AUDIT_LOGS);
+  const [pendingApplicant, setPendingApplicant] = useState<ManagedStaffUser | null>(null);
+  const [managedUsers, setManagedUsers] = useState<ManagedStaffUser[]>(INITIAL_MANAGED_USERS);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const selectedHospital = useMemo(
@@ -101,7 +128,25 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     [selectedHospitalId],
   );
 
-  const user = useMemo(() => DEMO_USERS[role], [role]);
+  const user = useMemo(() => userProfiles[role], [userProfiles, role]);
+
+  const updateCurrentUserProfile = (
+    patch: Partial<
+      Pick<
+        UserProfile,
+        'name' | 'position' | 'department' | 'licenseNumber' | 'email' | 'phone' | 'avatarUrl' | 'avatarInitials'
+      >
+    >,
+  ) => {
+    setUserProfiles((prev) => ({
+      ...prev,
+      [role]: {
+        ...prev[role],
+        ...patch,
+      },
+    }));
+    showToast('บันทึกข้อมูลบัญชีสำเร็จ', 'อัปเดตข้อมูลโปรไฟล์และรูปภาพเรียบร้อยแล้ว');
+  };
 
   const showToast = (title: string, description?: string) => {
     const id = Date.now();
@@ -128,7 +173,22 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const handleSelectHospital = (id: string) => {
     setSelectedHospitalId(id);
+    setSelectedHospitalIdsState(id === 'hosp-all' ? [] : [id]);
     const h = HOSPITALS.find((item) => item.id === id);
+    if (h) {
+      setHospitalConfig((prev) => ({
+        ...prev,
+        lat: h.coordinates.lat,
+        lng: h.coordinates.lng,
+      }));
+    }
+  };
+
+  const handleSelectHospitals = (ids: string[]) => {
+    setSelectedHospitalIdsState(ids);
+    const nextSingleId = ids.length === 1 ? ids[0] : 'hosp-all';
+    setSelectedHospitalId(nextSingleId);
+    const h = HOSPITALS.find((item) => item.id === nextSingleId);
     if (h) {
       setHospitalConfig((prev) => ({
         ...prev,
@@ -187,7 +247,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     setSensitiveUnlocked(true);
     const newLog: PdpaAuditLogEntry = {
       id: `AUD-${Date.now().toString().slice(-4)}`,
-      dateTime: '10 ธ.ค. 2569 • ตอนนี้',
+      dateTime: '13 ธ.ค. 2569 • ตอนนี้',
       accessorName: user.name,
       accessorRole: user.position,
       licenseNumber: user.licenseNumber ?? '—',
@@ -201,17 +261,169 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     showToast('ปลดล็อกข้อมูล Sensitive Lab สำเร็จ', 'บันทึกประวัติการปลดล็อกลงใน PDPA Audit Log แล้ว');
   };
 
+  const maskCid = (cid: string) => {
+    const parts = cid.replace(/\s+/g, '').split('-');
+    if (parts.length === 5) return `${parts[0]}-${parts[1]}-xxxxx-${parts[3]}-${parts[4]}`;
+    const digits = cid.replace(/\D/g, '');
+    if (digits.length === 13) {
+      return `${digits[0]}-${digits.slice(1, 5)}-xxxxx-${digits.slice(10, 12)}-${digits[12]}`;
+    }
+    return cid;
+  };
+
+  const recordGovernanceAudit = (target: ManagedStaffUser, reason: string) => {
+    const entry: PdpaAuditLogEntry = {
+      id: `AUD-${Date.now().toString().slice(-4)}`,
+      dateTime: '13 ธ.ค. 2569 • ตอนนี้',
+      accessorName: user.name,
+      accessorRole: user.position,
+      licenseNumber: user.licenseNumber ?? '—',
+      patientCidMasked: target.cidMasked,
+      sourceHospital: target.hospitalName,
+      accessType: 'Role & Access Update',
+      reason,
+      isOwnPhysicianLog: role === 'physician',
+    };
+    setAuditLogs((prev) => [entry, ...prev]);
+  };
+
+  const loginAsPendingApplicant = () => {
+    const existingPending = managedUsers.find((u) => u.status === 'pending');
+    const fallbackApplicant: ManagedStaffUser = {
+      id: `STF-PEND-${Date.now().toString().slice(-3)}`,
+      name: 'นพ.ปรเมศวร์ ใจเที่ยง',
+      cid: '1-3102-00481-12-6',
+      cidMasked: '1-3102-xxxxx-12-6',
+      position: 'นายแพทย์ปฏิบัติการ',
+      department: 'กลุ่มงานอายุรกรรม',
+      hospitalId: 'hosp-r9-51',
+      hospitalName: 'โรงพยาบาลนางรอง',
+      province: 'บุรีรัมย์',
+      role: 'physician',
+      licenseNumber: 'ว.54812',
+      ssoProvider: 'MOPH Provider ID',
+      status: 'pending',
+      crossLabEnabled: true,
+      requestedOrUpdatedAt: '13 ธ.ค. 2569 • ตอนนี้',
+    };
+    setIsAuthenticated(false);
+    setPendingApplicant(existingPending ?? fallbackApplicant);
+  };
+
+  const clearPendingApplicant = () => {
+    setPendingApplicant(null);
+  };
+
+  const addManagedUser = (
+    newUser: Omit<ManagedStaffUser, 'id' | 'cidMasked' | 'requestedOrUpdatedAt'>,
+  ) => {
+    const created: ManagedStaffUser = {
+      ...newUser,
+      id: `STF-${Date.now().toString().slice(-4)}`,
+      cidMasked: maskCid(newUser.cid),
+      requestedOrUpdatedAt: '13 ธ.ค. 2569 • ตอนนี้',
+    };
+    setManagedUsers((prev) => [created, ...prev]);
+    recordGovernanceAudit(
+      created,
+      `เพิ่มบัญชีผู้ใช้งานใหม่: ${created.name} (${ROLE_META[created.role].shortLabel})`,
+    );
+    showToast('เพิ่มบัญชีผู้ใช้งานสำเร็จ', `${created.name} • ${created.hospitalName}`);
+  };
+
+  const approveManagedUser = (userId: string) => {
+    const target = managedUsers.find((u) => u.id === userId);
+    if (!target) return;
+    setManagedUsers((prev) =>
+      prev.map((u) =>
+        u.id === userId
+          ? { ...u, status: 'active', requestedOrUpdatedAt: '13 ธ.ค. 2569 • ตอนนี้' }
+          : u,
+      ),
+    );
+    recordGovernanceAudit(
+      target,
+      `อนุมัติสิทธิ์เข้าใช้งานครั้งแรก: ${target.name} (${ROLE_META[target.role].shortLabel})`,
+    );
+    showToast('อนุมัติสิทธิ์สำเร็จ', `${target.name} สามารถเข้าสู่ระบบได้แล้ว`);
+  };
+
+  const updateManagedUserRole = (userId: string, newRole: UserRole) => {
+    const target = managedUsers.find((u) => u.id === userId);
+    if (!target) return;
+    setManagedUsers((prev) =>
+      prev.map((u) =>
+        u.id === userId
+          ? { ...u, role: newRole, requestedOrUpdatedAt: '13 ธ.ค. 2569 • ตอนนี้' }
+          : u,
+      ),
+    );
+    recordGovernanceAudit(
+      target,
+      `ปรับบทบาท ${target.name}: ${ROLE_META[target.role].shortLabel} → ${ROLE_META[newRole].shortLabel}`,
+    );
+    showToast('อัปเดตบทบาทสำเร็จ', `${target.name} → ${ROLE_META[newRole].label}`);
+  };
+
+  const toggleCrossLabAccess = (userId: string) => {
+    const target = managedUsers.find((u) => u.id === userId);
+    if (!target) return;
+    const nextVal = !target.crossLabEnabled;
+    setManagedUsers((prev) =>
+      prev.map((u) =>
+        u.id === userId
+          ? { ...u, crossLabEnabled: nextVal, requestedOrUpdatedAt: '13 ธ.ค. 2569 • ตอนนี้' }
+          : u,
+      ),
+    );
+    recordGovernanceAudit(
+      target,
+      `${nextVal ? 'เปิดสิทธิ์' : 'ปิดสิทธิ์'} Cross-Hospital Lab สำหรับ ${target.name}`,
+    );
+  };
+
+  const toggleUserSuspended = (userId: string) => {
+    const target = managedUsers.find((u) => u.id === userId);
+    if (!target) return;
+    const nextStatus = target.status === 'suspended' ? 'active' : 'suspended';
+    setManagedUsers((prev) =>
+      prev.map((u) =>
+        u.id === userId
+          ? {
+              ...u,
+              status: nextStatus,
+              crossLabEnabled: nextStatus === 'suspended' ? false : u.crossLabEnabled,
+              requestedOrUpdatedAt: '13 ธ.ค. 2569 • ตอนนี้',
+            }
+          : u,
+      ),
+    );
+    recordGovernanceAudit(
+      target,
+      nextStatus === 'suspended'
+        ? `ระงับสิทธิ์บัญชีผู้ใช้งาน: ${target.name}`
+        : `เปิดใช้งานบัญชีผู้ใช้งานอีกครั้ง: ${target.name}`,
+    );
+    showToast(
+      nextStatus === 'suspended' ? 'ระงับสิทธิ์บัญชีแล้ว' : 'เปิดใช้งานบัญชีแล้ว',
+      target.name,
+    );
+  };
+
   return (
     <PortalContext.Provider
       value={{
         isAuthenticated,
         user,
+        updateCurrentUserProfile,
         role,
         setRole,
         loginAsRole,
         logout,
         selectedHospitalId,
         setSelectedHospitalId: handleSelectHospital,
+        selectedHospitalIds,
+        setSelectedHospitalIds: handleSelectHospitals,
         selectedHospital,
         hospitals: HOSPITALS,
         provinceFilter,
@@ -238,6 +450,15 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         auditLogs,
         openCrossLabSession,
         unlockSensitiveLabs,
+        pendingApplicant,
+        managedUsers,
+        loginAsPendingApplicant,
+        clearPendingApplicant,
+        addManagedUser,
+        approveManagedUser,
+        updateManagedUserRole,
+        toggleCrossLabAccess,
+        toggleUserSuspended,
         toast,
         showToast,
       }}

@@ -10,6 +10,7 @@ import { HistoryPage } from './pages/HistoryPage';
 import { LoginPage } from './pages/LoginPage';
 import { QuotaSettingsPage } from './pages/QuotaSettingsPage';
 import { SlaSettingsPage } from './pages/SlaSettingsPage';
+import { UserManagementPage } from './pages/UserManagementPage';
 
 function ProtectedRoute({
   path,
@@ -72,6 +73,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute path="/settings/sla">
               <SlaSettingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/settings/users"
+          element={
+            <ProtectedRoute path="/settings/users">
+              <UserManagementPage />
             </ProtectedRoute>
           }
         />

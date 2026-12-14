@@ -67,6 +67,43 @@ export interface LabMetrics {
   breakGlassCount: number;
 }
 
+export interface SatisfactionMetrics {
+  averageRating: number; // e.g. 4.68 out of 5.0
+  totalResponses: number;
+  responseRatePct: number; // % of app check-ins that submitted feedback
+  npsScore: number; // e.g. +64
+  starDistribution: { stars: 5 | 4 | 3 | 2 | 1; count: number; pct: number }[];
+  categoryScores: {
+    webAppUsability: number; // ความสะดวก Web App & เช็กอิน GPS
+    waitingTime: number; // ความรวดเร็วในการรอคิว
+    medicalCare: number; // การดูแลรักษาของแพทย์และพยาบาล
+    pharmacyAndPayment: number; // ขั้นตอนรับยาและชำระเงิน
+  };
+}
+
+export interface PatientFeedbackEntry {
+  id: string;
+  hospitalId: string;
+  hospitalName: string;
+  province: string;
+  department: string;
+  rating: number;
+  sentiment: 'positive' | 'suggestion';
+  comment: string;
+  submittedAt: string;
+  channel: 'LINE Mini App' | 'Web App';
+}
+
+export interface JourneyStepWait {
+  key: 'registration' | 'screening' | 'doctor' | 'finance' | 'pharmacy';
+  stepNumber: number;
+  label: string;
+  timestampRange: string;
+  avgMinutes: number;
+  slaTargetMinutes: number;
+  departmentKey: string;
+}
+
 export interface HospitalDomainMetrics {
   hospitalId: string;
   province: string;
@@ -75,6 +112,8 @@ export interface HospitalDomainMetrics {
   ipd: IpdMetrics;
   er: ErMetrics;
   lab: LabMetrics;
+  satisfaction: SatisfactionMetrics;
+  journeySteps: JourneyStepWait[];
 }
 
 export interface UserProfile {
@@ -84,7 +123,10 @@ export interface UserProfile {
   department: string;
   role: UserRole;
   avatarInitials: string;
+  avatarUrl?: string;
   licenseNumber?: string;
+  email?: string;
+  phone?: string;
 }
 
 export interface ServicePointSLA {
@@ -135,6 +177,11 @@ export interface QueueHistoryRecord {
   doctorName: string;
   timeline: ServiceTimelineStep[];
   auditNote: string;
+  patientFeedback?: {
+    rating: number;
+    comment: string;
+    submittedAt: string;
+  };
 }
 
 export interface HospitalBaseConfig {
@@ -228,7 +275,28 @@ export type AuditAccessBadge =
   | 'Active Visit'
   | 'e-Referral'
   | 'Break-Glass'
-  | 'Sensitive Unlock';
+  | 'Sensitive Unlock'
+  | 'Role & Access Update';
+
+export type AccountStatus = 'active' | 'pending' | 'suspended';
+
+export interface ManagedStaffUser {
+  id: string;
+  name: string;
+  cid: string;
+  cidMasked: string;
+  position: string;
+  department: string;
+  hospitalId: string;
+  hospitalName: string;
+  province: string;
+  role: UserRole;
+  licenseNumber?: string;
+  ssoProvider: 'MOPH Provider ID' | 'ThaID' | 'Hospital AD';
+  status: AccountStatus;
+  crossLabEnabled: boolean;
+  requestedOrUpdatedAt: string;
+}
 
 export interface PdpaAuditLogEntry {
   id: string;

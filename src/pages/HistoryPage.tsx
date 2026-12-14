@@ -8,6 +8,7 @@ import {
   Lock,
   Search,
   SkipForward,
+  Star,
   User,
   X,
   AlertCircle,
@@ -375,6 +376,39 @@ export function HistoryPage() {
                   })}
                 </ol>
               </div>
+
+              {/* Patient Satisfaction Feedback Card (Web App) */}
+              {selectedRecord.patientFeedback && (
+                <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50/60 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                      <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                      ผลประเมินความพึงพอใจผ่าน Web App
+                    </p>
+                    <span className="tabular-nums inline-flex items-center gap-1 rounded-full border border-amber-200 bg-white px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                      {selectedRecord.patientFeedback.rating.toFixed(1)} / 5.0
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-0.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        className={`h-3.5 w-3.5 ${
+                          star <= selectedRecord.patientFeedback!.rating
+                            ? 'fill-[#F59E0B] text-[#F59E0B]'
+                            : 'text-slate-300'
+                        }`}
+                      />
+                    ))}
+                    <span className="tabular-nums ml-2 text-[10px] text-slate-500">
+                      {selectedRecord.patientFeedback.submittedAt}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-700">
+                    &ldquo;{selectedRecord.patientFeedback.comment}&rdquo;
+                  </p>
+                </div>
+              )}
 
               {/* Access Audit Log Note */}
               <div className="mt-6 rounded-lg border border-sky-200 bg-sky-50/70 p-3.5">
