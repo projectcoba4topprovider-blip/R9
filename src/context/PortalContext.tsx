@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   DEMO_USERS,
   HOSPITALS,
@@ -13,13 +13,16 @@ import {
   CROSS_LAB_PATIENTS,
   INITIAL_PDPA_AUDIT_LOGS,
 } from '../data/crossLabData';
+import { INITIAL_CRITICAL_LOGS } from '../data/criticalLabSopData';
 import type {
   ClinicConfirmRule,
+  CriticalCommunicationLog,
   CrossLabAccessGrant,
   CrossLabPatient,
   DoctorHourlySlot,
   Hospital,
   HospitalBaseConfig,
+  LabResultRow,
   ManagedStaffUser,
   PdpaAuditLogEntry,
   ServicePointSLA,
@@ -28,6 +31,7 @@ import type {
 } from '../types/portal';
 
 export type SlaSeverity = 'normal' | 'warning' | 'critical';
+export type FontSizeOption = 12 | 14 | 15 | 16 | 18;
 
 interface ToastMessage {
   id: number;
@@ -95,8 +99,39 @@ interface PortalContextValue {
   updateManagedUserRole: (userId: string, newRole: UserRole) => void;
   toggleCrossLabAccess: (userId: string) => void;
   toggleUserSuspended: (userId: string) => void;
+  criticalLogs: CriticalCommunicationLog[];
+  confirmCriticalReadBack: (
+    logId: string,
+    payload: {
+      receiverName: string;
+      specimenVerified: boolean;
+      readBackChecklist: {
+        patientName: boolean;
+        hn: boolean;
+        labName: boolean;
+        valueAndUnit: boolean;
+      };
+      pharmacyConsulted: boolean;
+      pharmacyNote?: string;
+    },
+  ) => void;
+  createCriticalAlertFromLab: (
+    lab: LabResultRow,
+    patient: CrossLabPatient,
+    wardOrDept: string,
+  ) => CriticalCommunicationLog;
   toast: ToastMessage | null;
   showToast: (title: string, description?: string) => void;
+  fontSize: FontSizeOption;
+  setFontSize: (size: FontSizeOption) => void;
+  themeColor: string;
+  setThemeColor: (color: string) => void;
+  sessionTimeoutMin: number;
+  setSessionTimeoutMin: (min: number) => void;
+  sessionTimeoutEnabled: boolean;
+  setSessionTimeoutEnabled: (enabled: boolean) => void;
+  autoClearMessages: { min: number; sec: number };
+  setAutoClearMessages: (val: { min: number; sec: number }) => void;
 }
 
 const PortalContext = createContext<PortalContextValue | undefined>(undefined);
@@ -121,7 +156,122 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
   const [auditLogs, setAuditLogs] = useState<PdpaAuditLogEntry[]>(INITIAL_PDPA_AUDIT_LOGS);
   const [pendingApplicant, setPendingApplicant] = useState<ManagedStaffUser | null>(null);
   const [managedUsers, setManagedUsers] = useState<ManagedStaffUser[]>(INITIAL_MANAGED_USERS);
+  const [criticalLogs, setCriticalLogs] = useState<CriticalCommunicationLog[]>(INITIAL_CRITICAL_LOGS);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [fontSize, setFontSizeState] = useState<FontSizeOption>(() => {
+    try {
+      const saved = Number(window.localStorage.getItem('r9_font_size'));
+      if (saved === 12 || saved === 14 || saved === 15 || saved === 16 || saved === 18) {
+        return saved;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return 14;
+  });
+
+  const [themeColor, setThemeColorState] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem('r9_theme_color') || '#003B73';
+    } catch {
+      return '#003B73';
+    }
+  });
+
+  const [sessionTimeoutMin, setSessionTimeoutMinState] = useState<number>(() => {
+    try {
+      const saved = Number(window.localStorage.getItem('r9_session_min'));
+      return Number.isFinite(saved) && saved > 0 ? saved : 20;
+    } catch {
+      return 20;
+    }
+  });
+
+  const [sessionTimeoutEnabled, setSessionTimeoutEnabledState] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('r9_session_enabled');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  const [autoClearMessages, setAutoClearMessagesState] = useState<{ min: number; sec: number }>(
+    () => {
+      try {
+        const raw = window.localStorage.getItem('r9_auto_clear');
+        if (raw) {
+          const parsed = JSON.parse(raw) as { min?: number; sec?: number };
+          return {
+            min: Math.max(0, Number(parsed.min) || 0),
+            sec: Math.max(0, Number(parsed.sec) || 5),
+          };
+        }
+      } catch {
+        // Ignore storage access errors
+      }
+      return { min: 0, sec: 5 };
+    },
+  );
+
+  useEffect(() => {
+    const rootPx = ((fontSize / 14) * 16).toFixed(2);
+    document.documentElement.style.fontSize = `${rootPx}px`;
+    try {
+      window.localStorage.setItem('r9_font_size', String(fontSize));
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [fontSize]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--r9-theme', themeColor);
+    try {
+      window.localStorage.setItem('r9_theme_color', themeColor);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [themeColor]);
+
+  const setFontSize = (size: FontSizeOption) => {
+    setFontSizeState(size);
+  };
+
+  const setThemeColor = (color: string) => {
+    setThemeColorState(color);
+  };
+
+  const setSessionTimeoutMin = (min: number) => {
+    const safeMin = Math.max(1, Math.min(240, Math.round(min) || 20));
+    setSessionTimeoutMinState(safeMin);
+    try {
+      window.localStorage.setItem('r9_session_min', String(safeMin));
+    } catch {
+      // Ignore
+    }
+  };
+
+  const setSessionTimeoutEnabled = (enabled: boolean) => {
+    setSessionTimeoutEnabledState(enabled);
+    try {
+      window.localStorage.setItem('r9_session_enabled', String(enabled));
+    } catch {
+      // Ignore
+    }
+  };
+
+  const setAutoClearMessages = (val: { min: number; sec: number }) => {
+    const safe = {
+      min: Math.max(0, Math.min(60, Math.round(val.min) || 0)),
+      sec: Math.max(0, Math.min(59, Math.round(val.sec) || 0)),
+    };
+    setAutoClearMessagesState(safe);
+    try {
+      window.localStorage.setItem('r9_auto_clear', JSON.stringify(safe));
+    } catch {
+      // Ignore
+    }
+  };
 
   const selectedHospital = useMemo(
     () => HOSPITALS.find((h) => h.id === selectedHospitalId) ?? HOSPITALS[0],
@@ -150,10 +300,14 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
 
   const showToast = (title: string, description?: string) => {
     const id = Date.now();
+    const durationMs = Math.max(
+      1500,
+      (autoClearMessages.min * 60 + autoClearMessages.sec) * 1000,
+    );
     setToast({ id, title, description });
     window.setTimeout(() => {
       setToast((prev) => (prev?.id === id ? null : prev));
-    }, 3600);
+    }, durationMs);
   };
 
   const setRole = (newRole: UserRole) => {
@@ -410,6 +564,126 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const confirmCriticalReadBack = (
+    logId: string,
+    payload: {
+      receiverName: string;
+      specimenVerified: boolean;
+      readBackChecklist: {
+        patientName: boolean;
+        hn: boolean;
+        labName: boolean;
+        valueAndUnit: boolean;
+      };
+      pharmacyConsulted: boolean;
+      pharmacyNote?: string;
+    },
+  ) => {
+    const allChecked =
+      payload.readBackChecklist.patientName &&
+      payload.readBackChecklist.hn &&
+      payload.readBackChecklist.labName &&
+      payload.readBackChecklist.valueAndUnit;
+    if (!allChecked || !payload.receiverName.trim()) return;
+
+    const target = criticalLogs.find((c) => c.id === logId);
+    if (!target) return;
+
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const notifiedTime = `${hh}:${mm}`;
+
+    const [dH, dM] = target.detectedTime.split(':').map(Number);
+    const detectedTotal = (Number.isFinite(dH) ? dH : now.getHours()) * 60 + (Number.isFinite(dM) ? dM : now.getMinutes());
+    const nowTotal = now.getHours() * 60 + now.getMinutes();
+    const rawDiff = nowTotal >= detectedTotal ? nowTotal - detectedTotal : 8;
+    const tatMinutes = Math.max(1, Math.min(rawDiff, 24));
+
+    setCriticalLogs((prev) =>
+      prev.map((c) =>
+        c.id === logId
+          ? {
+              ...c,
+              receiverName: payload.receiverName.trim(),
+              specimenVerified: payload.specimenVerified,
+              readBackChecklist: payload.readBackChecklist,
+              readBackVerified: true,
+              pharmacyConsulted: payload.pharmacyConsulted,
+              pharmacyNote: payload.pharmacyNote?.trim() || c.pharmacyNote,
+              notifiedTime,
+              tatMinutes,
+              status: 'readback_confirmed',
+            }
+          : c,
+      ),
+    );
+
+    const newAudit: PdpaAuditLogEntry = {
+      id: `AUD-${Date.now().toString().slice(-4)}`,
+      dateTime: `17 ธ.ค. 2569 • ${notifiedTime}`,
+      accessorName: user.name,
+      accessorRole: user.position,
+      licenseNumber: user.licenseNumber ?? '—',
+      patientCidMasked: target.cidMasked,
+      sourceHospital: `${target.hospitalName} (${target.wardOrDept})`,
+      accessType: 'Critical Value Read-Back',
+      reason: `ยืนยัน Read-back ค่าวิกฤต ${target.testName}: ${target.criticalValueText} (TAT ${tatMinutes} นาที • ผู้รับแจ้ง: ${payload.receiverName.trim()})`,
+      isOwnPhysicianLog: role === 'physician',
+    };
+    setAuditLogs((prev) => [newAudit, ...prev]);
+
+    showToast(
+      'บันทึกการทวนสอบ (Read-back) สำเร็จ',
+      `${target.testName} • TAT ${tatMinutes} นาที (บันทึกใน PDPA Audit Log แล้ว)`,
+    );
+  };
+
+  const createCriticalAlertFromLab = (
+    lab: LabResultRow,
+    patient: CrossLabPatient,
+    wardOrDept: string,
+  ): CriticalCommunicationLog => {
+    const existing = criticalLogs.find(
+      (c) => c.hn === patient.hn && c.testName === lab.testName && c.status !== 'readback_confirmed',
+    );
+    if (existing) {
+      showToast('มีรายการแจ้งเตือนค่าวิกฤตนี้รออยู่แล้ว', `${patient.name} • ${lab.testName}`);
+      return existing;
+    }
+
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const created: CriticalCommunicationLog = {
+      id: `CRIT-2569-${Date.now().toString().slice(-4)}`,
+      date: '17 ธ.ค. 2569',
+      detectedTime: `${hh}:${mm}`,
+      patientName: patient.name,
+      hn: patient.hn,
+      cidMasked: patient.cidMasked,
+      hospitalName: lab.sourceHospital,
+      wardOrDept,
+      testName: lab.testName,
+      criticalValueText: `${lab.value} ${lab.unit} (Critical)`,
+      sopRuleId: lab.sopRuleId ?? 'sop-troponin',
+      notifierName: user.name,
+      readBackVerified: false,
+      readBackChecklist: {
+        patientName: false,
+        hn: false,
+        labName: false,
+        valueAndUnit: false,
+      },
+      specimenVerified: false,
+      pharmacyConsulted: false,
+      status: 'pending_verify',
+    };
+    setCriticalLogs((prev) => [created, ...prev]);
+    showToast('เปิดแจ้งเตือนค่าวิกฤต (SOP-LAB-PHARM-001)', `${patient.name} • ${lab.testName}`);
+    return created;
+  };
+
   return (
     <PortalContext.Provider
       value={{
@@ -459,8 +733,21 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         updateManagedUserRole,
         toggleCrossLabAccess,
         toggleUserSuspended,
+        criticalLogs,
+        confirmCriticalReadBack,
+        createCriticalAlertFromLab,
         toast,
         showToast,
+        fontSize,
+        setFontSize,
+        themeColor,
+        setThemeColor,
+        sessionTimeoutMin,
+        setSessionTimeoutMin,
+        sessionTimeoutEnabled,
+        setSessionTimeoutEnabled,
+        autoClearMessages,
+        setAutoClearMessages,
       }}
     >
       {children}

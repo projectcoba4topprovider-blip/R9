@@ -5,8 +5,10 @@ import { PortalProvider, usePortal } from './context/PortalContext';
 import { CrossLabAuditLogPage } from './pages/CrossLabAuditLogPage';
 import { CrossLabSearchPage } from './pages/CrossLabSearchPage';
 import { CrossLabViewerPage } from './pages/CrossLabViewerPage';
+import { CriticalLabSopPage } from './pages/CriticalLabSopPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { HistoryPage } from './pages/HistoryPage';
+import { HospitalBenchmarkPage } from './pages/HospitalBenchmarkPage';
 import { LoginPage } from './pages/LoginPage';
 import { QuotaSettingsPage } from './pages/QuotaSettingsPage';
 import { SlaSettingsPage } from './pages/SlaSettingsPage';
@@ -49,6 +51,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute path="/dashboard">
               <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/benchmark"
+          element={
+            <ProtectedRoute path="/benchmark">
+              <HospitalBenchmarkPage />
             </ProtectedRoute>
           }
         />
@@ -97,6 +107,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute path="/cross-lab/viewer">
               <CrossLabViewerPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/cross-lab/critical-values"
+          element={
+            <ProtectedRoute path="/cross-lab/critical-values">
+              <CriticalLabSopPage />
             </ProtectedRoute>
           }
         />

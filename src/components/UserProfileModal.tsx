@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Camera,
   Check,
   Mail,
   Phone,
+  Shield,
   ShieldCheck,
   Trash2,
   UserRound,
@@ -11,6 +13,7 @@ import {
 } from 'lucide-react';
 import { usePortal } from '../context/PortalContext';
 import { ROLE_META } from '../data/mockData';
+import type { UserRole } from '../types/portal';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -34,7 +37,9 @@ function computeInitials(fullName: string, fallback: string): string {
 }
 
 export function UserProfileModal({ isOpen, onClose }: UserProfileModalProps) {
-  const { user, role, updateCurrentUserProfile } = usePortal();
+  const { user, role, setRole, updateCurrentUserProfile } = usePortal();
+  const navigate = useNavigate();
+  const location = useLocation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [name, setName] = useState(user.name);
@@ -343,10 +348,34 @@ export function UserProfileModal({ isOpen, onClose }: UserProfileModalProps) {
             </div>
           </div>
 
-          <p className="mt-3 rounded-lg border border-sky-100 bg-sky-50/70 px-3 py-2 text-[11px] leading-relaxed text-[#003B73]">
-            หมายเหตุ: บทบาทและสิทธิ์การเข้าถึงระบบ ({ROLE_META[role].label}) จัดการโดยผู้ดูแลระบบกลาง
-            ไม่สามารถเปลี่ยนได้จากหน้านี้
-          </p>
+          <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50/70 p-3.5">
+            <label
+              htmlFor="modal-role-switcher"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#003B73]"
+            >
+              <Shield className="h-3.5 w-3.5" />
+              สลับบทบาทผู้ใช้งาน (Role Switcher)
+            </label>
+            <select
+              id="modal-role-switcher"
+              value={role}
+              onChange={(e) => {
+                const nextRole = e.target.value as UserRole;
+                setRole(nextRole);
+                const allowed = ROLE_META[nextRole].allowedRoutes;
+                if (!allowed.includes(location.pathname)) {
+                  navigate(allowed[0]);
+                }
+              }}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#003B73] outline-none focus:border-[#00856A] focus:ring-2 focus:ring-[#00856A]/15"
+            >
+              <option value="executive">ผู้บริหาร (Executive)</option>
+              <option value="opd_staff">หัวหน้าแผนก (OPD Staff)</option>
+              <option value="physician">แพทย์ (Physician)</option>
+              <option value="nurse_pharmacist">พยาบาล / เภสัชกร</option>
+              <option value="it_admin">ผู้ดูแลระบบ / DPO</option>
+            </select>
+          </div>
 
           {/* Actions */}
           <div className="mt-5 flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">

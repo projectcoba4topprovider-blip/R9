@@ -20,7 +20,10 @@ import {
   Wifi,
 } from 'lucide-react';
 import {
+  Area,
+  AreaChart,
   Bar,
+  BarChart,
   CartesianGrid,
   Cell,
   ComposedChart,
@@ -51,6 +54,7 @@ export function DashboardPage() {
     selectedHospital,
     selectedHospitalIds,
     setSelectedHospitalId,
+    setSelectedHospitalIds,
     provinceFilter,
     levelFilter,
     timeframeFilter,
@@ -72,6 +76,33 @@ export function DashboardPage() {
     'all' | 'critical' | 'warning' | 'normal'
   >('all');
   const [feedbackFilter, setFeedbackFilter] = useState<'all' | 'positive' | 'suggestion'>('all');
+  const [compareMetric, setCompareMetric] = useState<'wait' | 'checkIn' | 'bor' | 'csat'>('wait');
+
+  const comparedHospitals = useMemo(() => {
+    if (selectedHospitalIds.length < 2) return [];
+    const metricsMap = new Map(HOSPITAL_DOMAIN_METRICS.map((m) => [m.hospitalId, m]));
+    return selectedHospitalIds
+      .map((id) => {
+        const h = individualHospitals.find((item) => item.id === id);
+        const m = metricsMap.get(id);
+        if (!h || !m) return null;
+        return {
+          id: h.id,
+          name: h.name,
+          shortName: h.name.replace('โรงพยาบาล', 'รพ.'),
+          province: h.province,
+          level: h.level,
+          appointments: h.totalAppointments,
+          checkInRate: h.checkInRate,
+          avgWait: h.avgWaitMinutes,
+          borRate: m.ipd.borRate,
+          icuAvailable: m.ipd.icuAvailableBeds,
+          statTat: m.lab.statTatMinutes,
+          csat: m.satisfaction.averageRating,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  }, [selectedHospitalIds, individualHospitals]);
 
   const hospitalRatingMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -248,12 +279,12 @@ export function DashboardPage() {
     setSlaStatusFilter((prev) => (prev === key ? 'all' : key));
   };
 
-  // Soft clinical palette for province comparison donuts
+  // R9 CI Navy & Emerald palette for province comparison donut
   const PROVINCE_SOFT_COLORS: Record<string, string> = {
-    นครราชสีมา: '#5B87B2', // Soft Steel Blue
-    บุรีรัมย์: '#4CA88B',   // Soft Sage Emerald
-    สุรินทร์: '#8B82BE',   // Soft Slate Lavender
-    ชัยภูมิ: '#C99063',     // Soft Warm Sand/Terracotta
+    นครราชสีมา: '#003B73', // Deep Medical Navy (Primary CI)
+    บุรีรัมย์: '#00856A',   // Clinical Emerald (Secondary CI)
+    สุรินทร์: '#3B74A8',   // Soft Medical Blue (Navy CI tint)
+    ชัยภูมิ: '#4CA88B',     // Soft Clinical Teal (Emerald CI tint)
   };
 
   // Province Comparison Chart Data
@@ -358,441 +389,372 @@ export function DashboardPage() {
       {/* Top Row — 4 Queue & SLA KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* Card 1: ยอดนัดหมายวันนี้ */}
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-600">ยอดนัดหมายวันนี้</p>
-            <div className="rounded-lg bg-sky-50 p-1.5 text-[#003B73]">
-              <Users className="h-4 w-4" />
+        <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+          <div>
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-slate-600">ยอดนัดหมายวันนี้</p>
+              <div className="rounded-lg bg-sky-50 p-1.5 text-[#003B73]">
+                <Users className="h-4 w-4" />
+              </div>
+            </div>
+            <div className="mt-2 flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <p className="tabular-nums text-2xl font-bold text-slate-900 sm:text-[26px]">
+                  {kpiAppointments.toLocaleString()} ราย
+                </p>
+                <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                  <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+                  +5.8% จากเมื่อวาน
+                </p>
+              </div>
+              <div className="h-14 w-24 shrink-0" aria-hidden="true">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={[0.88, 0.91, 0.9, 0.95, 0.93, 0.97, 1].map((f, idx) => ({
+                      d: idx,
+                      v: Math.round(kpiAppointments * f),
+                    }))}
+                    margin={{ top: 4, right: 2, left: 2, bottom: 2 }}
+                  >
+                    <defs>
+                      <linearGradient id="kpiApptGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#00856A" stopOpacity={0.28} />
+                        <stop offset="95%" stopColor="#00856A" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <Area
+                      type="monotone"
+                      dataKey="v"
+                      stroke="#00856A"
+                      strokeWidth={2}
+                      fill="url(#kpiApptGrad)"
+                      isAnimationActive={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
-          <p className="tabular-nums mt-2.5 text-2xl font-bold text-slate-900 sm:text-3xl">
-            {kpiAppointments.toLocaleString()} ราย
-          </p>
-          <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-emerald-700">
-            <TrendingUp className="h-3.5 w-3.5" />
-            +5.8% จากเมื่อวาน
-          </p>
-          <p className="tabular-nums mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
-            เช็กอินผ่านแอป 64% • ตู้ Kiosk 36%
-          </p>
         </div>
 
         {/* Card 2: อัตราเช็กอินสำเร็จ */}
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-600">อัตราเช็กอินสำเร็จ</p>
-            <div className="rounded-lg bg-emerald-50 p-1.5 text-[#00856A]">
-              <CheckCircle2 className="h-4 w-4" />
+        <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+          <div>
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-slate-600">อัตราเช็กอินสำเร็จ</p>
+              <div className="rounded-lg bg-emerald-50 p-1.5 text-[#00856A]">
+                <CheckCircle2 className="h-4 w-4" />
+              </div>
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="tabular-nums text-2xl font-bold text-slate-900 sm:text-[26px]">
+                  {kpiCheckInRate}%
+                </p>
+                <p className="tabular-nums mt-1 text-xs font-medium text-slate-600">
+                  ตรงเวลานัด 82% • ล่าช้า 18%
+                </p>
+              </div>
+              <div className="relative h-14 w-14 shrink-0" aria-hidden="true">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={[
+                        { name: 'สำเร็จ', value: kpiCheckInRate },
+                        { name: 'คงเหลือ', value: Math.max(0, 100 - kpiCheckInRate) },
+                      ]}
+                      dataKey="value"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={18}
+                      outerRadius={26}
+                      startAngle={90}
+                      endAngle={-270}
+                      stroke="none"
+                      isAnimationActive={false}
+                    >
+                      <Cell fill="#00856A" />
+                      <Cell fill="#E2E8F0" />
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+                <span className="tabular-nums pointer-events-none absolute inset-0 flex items-center justify-center text-[10px] font-bold text-[#00856A]">
+                  {Math.round(kpiCheckInRate)}%
+                </span>
+              </div>
             </div>
           </div>
-          <p className="tabular-nums mt-2.5 text-2xl font-bold text-slate-900 sm:text-3xl">
-            {kpiCheckInRate}%
-          </p>
-          <p className="tabular-nums mt-1 text-xs font-medium text-slate-600">
-            ตรงเวลานัด 82% • ล่าช้า 18%
-          </p>
-          <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] font-medium text-emerald-700">
-            เช็กอินสำเร็จตามเกณฑ์มาตรฐาน
-          </p>
         </div>
 
         {/* Card 3: เวลารอเฉลี่ยทั้งหมด */}
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-600">
-              {isAllHospitals ? `เวลารอเฉลี่ยทั้งหมด (${domainSummary.hospitalCount} รพ.)` : `เวลารอเฉลี่ย (${selectedHospital.name})`}
-            </p>
-            <div className="rounded-lg bg-slate-100 p-1.5 text-slate-700">
-              <Clock className="h-4 w-4" />
+        <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+          <div>
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-slate-600">
+                {isAllHospitals ? `เวลารอเฉลี่ยทั้งหมด (${domainSummary.hospitalCount} รพ.)` : `เวลารอเฉลี่ย (${selectedHospital.name})`}
+              </p>
+              <div className="rounded-lg bg-slate-100 p-1.5 text-slate-700">
+                <Clock className="h-4 w-4" />
+              </div>
+            </div>
+            <div className="mt-2 flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="tabular-nums text-2xl font-bold text-slate-900 sm:text-[26px]">
+                  {kpiAvgWait} นาที
+                </p>
+                <p
+                  className={`mt-1 text-xs font-semibold ${
+                    kpiAvgWait <= 30 ? 'text-emerald-700' : 'text-red-600'
+                  }`}
+                >
+                  {kpiAvgWait <= 30 ? 'อยู่ในเกณฑ์มาตรฐาน' : 'เกินเกณฑ์มาตรฐาน'}
+                </p>
+              </div>
+              <div className="w-28 shrink-0 rounded-lg border border-slate-200/80 bg-slate-50/80 p-2">
+                <p className="text-[10px] font-medium text-slate-500">เกณฑ์มาตรฐาน ≤ 30 น.</p>
+                <div className="mt-1 flex items-center justify-between gap-1 text-[11px] font-bold tabular-nums">
+                  <span className={kpiAvgWait <= 30 ? 'text-[#00856A]' : 'text-red-600'}>
+                    {kpiAvgWait} / 30 น.
+                  </span>
+                </div>
+                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                  <div
+                    className={`h-full rounded-full ${
+                      kpiAvgWait <= 30 ? 'bg-[#00856A]' : 'bg-[#EF4444]'
+                    }`}
+                    style={{ width: `${Math.min(100, Math.round((kpiAvgWait / 30) * 100))}%` }}
+                  />
+                </div>
+              </div>
             </div>
           </div>
-          <p className="tabular-nums mt-2.5 text-2xl font-bold text-slate-900 sm:text-3xl">
-            {kpiAvgWait} นาที
-          </p>
-          <p className="mt-1 text-xs font-semibold text-emerald-700">อยู่ในเกณฑ์มาตรฐาน</p>
-          <p className="tabular-nums mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
-            {(() => {
-              const s = domainSummary.journeySteps;
-              const reg = s.find((x) => x.key === 'registration')?.avgMinutes ?? 0;
-              const scr = s.find((x) => x.key === 'screening')?.avgMinutes ?? 0;
-              const doc = s.find((x) => x.key === 'doctor')?.avgMinutes ?? 0;
-              const fin = s.find((x) => x.key === 'finance')?.avgMinutes ?? 0;
-              const phm = s.find((x) => x.key === 'pharmacy')?.avgMinutes ?? 0;
-              return `ทำบัตร ${reg} น. • คัดกรอง ${scr} น. • พบแพทย์ ${doc} น. • การเงิน ${fin} น. • ยา ${phm} น.`;
-            })()}
-          </p>
         </div>
 
         {/* Card 4: จุดบริการเกินเกณฑ์ SLA */}
-        <div className="rounded-xl border border-red-300 bg-white p-4 shadow-sm ring-1 ring-red-100 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+        <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-xs font-semibold text-slate-600">จุดบริการเกินเกณฑ์ SLA</p>
-              <p className="tabular-nums mt-1.5 text-2xl font-bold text-red-600 sm:text-3xl">
+              <p className="tabular-nums mt-2 text-2xl font-bold text-red-600 sm:text-[26px]">
                 {criticalItems.length} จุดบริการ
               </p>
+              <div className="mt-1 flex items-center gap-2.5 text-[11px] font-semibold">
+                <span className="tabular-nums text-amber-600">เฝ้าระวัง {warningItems.length} จุด</span>
+                <span className="tabular-nums text-emerald-600">ปกติ {normalItems.length} จุด</span>
+              </div>
             </div>
-            <div className="space-y-1 text-right text-[11px] font-semibold">
-              <p className="tabular-nums text-amber-600">เฝ้าระวัง {warningItems.length} จุด</p>
-              <p className="tabular-nums text-emerald-600">ปกติ {normalItems.length} จุด</p>
-            </div>
-          </div>
-          <div className="mt-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-600">
-              <AlertTriangle className="h-3 w-3" />
-              ต้องเร่งรัดแก้ปัญหาโดยเร่งด่วน
-            </span>
-          </div>
-          <p className="mt-2 truncate border-t border-slate-100 pt-2 text-[11px] text-slate-600">
-            {criticalItems.length > 0
-              ? `เกิน SLA: ${criticalItems.map((i) => i.servicePoint).join(', ')}`
-              : 'ไม่มีจุดบริการเกินเกณฑ์ SLA'}
-          </p>
-        </div>
-      </div>
-
-      {/* Bottleneck Alert Panel (PieChart Left | List Right) */}
-      <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">
-              จุดบริการที่รอคิวนานเกินเกณฑ์ SLA
-            </h2>
-            <p className="text-xs text-slate-500">
-              คลิกที่ส่วนของกราฟ Donut เพื่อกรองดูรายชื่อแผนกตามสถานะ
-            </p>
-          </div>
-          {slaStatusFilter !== 'all' && (
             <button
               type="button"
-              onClick={() => setSlaStatusFilter('all')}
-              className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
+              onClick={() => {
+                document
+                  .getElementById('sla-bottleneck-section')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-[#003B73] transition hover:border-[#003B73]/30 hover:bg-sky-50"
             >
-              แสดงทั้งหมด ({sortedBottlenecks.length})
+              ดูเพิ่ม
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          {/* Donut Chart Left */}
-          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 lg:col-span-4">
-            <div className="relative h-40 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={slaDonutData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={42}
-                    outerRadius={64}
-                    paddingAngle={3}
-                    className="cursor-pointer outline-none"
-                    onClick={(_, index) => {
-                      const clicked = slaDonutData[index];
-                      if (clicked) toggleSlaFilter(clicked.key);
-                    }}
-                  >
-                    {slaDonutData.map((entry) => {
-                      const isSelected = slaStatusFilter === entry.key;
-                      const isDimmed = slaStatusFilter !== 'all' && !isSelected;
-                      return (
-                        <Cell
-                          key={entry.name}
-                          fill={entry.color}
-                          fillOpacity={isDimmed ? 0.35 : 1}
-                          stroke={isSelected ? '#0F172A' : '#FFFFFF'}
-                          strokeWidth={isSelected ? 2 : 1}
-                        />
-                      );
-                    })}
-                  </Pie>
-                  <Tooltip
-                    formatter={(value) => [`${value} จุดบริการ`, 'จำนวน']}
-                    contentStyle={{
-                      borderRadius: '8px',
-                      border: '1px solid #E2E8F0',
-                      fontSize: '12px',
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="tabular-nums text-xl font-bold text-slate-900">
-                  {displayedBottlenecks.length}
-                </span>
-                <span className="text-[10px] font-medium text-slate-500">จุดบริการ</span>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              {slaDonutData.map((item) => {
-                const isSelected = slaStatusFilter === item.key;
-                return (
-                  <button
-                    key={item.name}
-                    type="button"
-                    onClick={() => toggleSlaFilter(item.key)}
-                    className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-2 text-left text-xs transition ${
-                      isSelected
-                        ? 'border-[#003B73] bg-sky-50/70 ring-1 ring-[#003B73]/30'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: item.color }}
-                      />
-                      <span className="font-semibold text-slate-800">{item.name}</span>
-                    </div>
-                    <span className="tabular-nums font-bold text-slate-900">
-                      {item.value} จุด
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* SLA Table Right */}
-          <div className="min-w-0 overflow-x-auto rounded-xl border border-slate-200 lg:col-span-8">
-            <table className="w-full min-w-[480px] text-left text-[13px]">
-              <thead className="bg-slate-50">
-                <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600">
-                  <th className="px-3 py-2.5">จุดบริการ / แผนก</th>
-                  <th className="px-2 py-2.5 text-right">คิวรอ</th>
-                  <th className="px-2 py-2.5 text-right">รอเฉลี่ย / เกณฑ์</th>
-                  <th className="px-2 py-2.5">สถานะ</th>
-                  <th className="px-3 py-2.5 text-right">จัดการ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {displayedBottlenecks.map((item) => {
-                  const badge =
-                    item.severity === 'critical'
-                      ? { text: 'เกินเกณฑ์ SLA', cls: 'bg-red-50 text-red-700 border-red-200' }
-                      : item.severity === 'warning'
-                        ? { text: 'เฝ้าระวัง', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
-                        : { text: 'ปกติ', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
-                  return (
-                    <tr key={item.id} className="hover:bg-slate-50/70">
-                      <td className="px-3 py-2.5 font-medium text-slate-900">
-                        <span>{item.servicePoint}</span>
-                        {isAllHospitals && item.hospitalName && (
-                          <span className="block text-[12px] font-normal text-slate-600">
-                            • {item.hospitalName}
-                          </span>
-                        )}
-                      </td>
-                      <td className="tabular-nums px-2 py-2.5 text-right font-semibold text-slate-800">
-                        {item.currentWaitingQueues}
-                      </td>
-                      <td className="tabular-nums px-2 py-2.5 text-right text-xs">
-                        <span
-                          className={`font-bold ${
-                            item.severity === 'critical'
-                              ? 'text-[#EF4444]'
-                              : item.severity === 'warning'
-                                ? 'text-[#F59E0B]'
-                                : 'text-slate-800'
-                          }`}
-                        >
-                          {item.currentAvgWaitMinutes} น.
-                        </span>
-                        <span className="text-slate-500"> / {item.criticalOverMinutes} น.</span>
-                      </td>
-                      <td className="px-2 py-2.5">
-                        <span
-                          className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}
-                        >
-                          {badge.text}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/history?dept=${item.departmentKey}`)}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-[#003B73] hover:bg-sky-50"
-                        >
-                          ดูคิว
-                          <ArrowRight className="h-3 w-3" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
           </div>
         </div>
       </div>
 
-      {/* 5-Step Patient Journey Wait-Time Breakdown Card (HIS Timestamp Flow) */}
-      {(() => {
-        const steps = domainSummary.journeySteps;
-        const totalJourneyMinutes = steps.reduce((sum, s) => sum + s.avgMinutes, 0);
-        const bottleneckKey = steps.reduce(
-          (best, cur) => {
-            const curOverrun = cur.avgMinutes - cur.slaTargetMinutes;
-            const bestOverrun = best.avgMinutes - best.slaTargetMinutes;
-            if (curOverrun > bestOverrun) return cur;
-            if (curOverrun === bestOverrun && cur.avgMinutes > best.avgMinutes) return cur;
-            return best;
-          },
-          steps[0],
-        )?.key;
-
-        return (
-          <section
-            aria-label="ระยะเวลารอคอยเฉลี่ยแยกตามจุดบริการ"
-            className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm"
-          >
-            {/* Card Header */}
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                  <Clock className="h-4 w-4 text-[#003B73]" />
-                  ระยะเวลารอคอยเฉลี่ยแยกตามจุดบริการ (HIS Timestamp Flow)
-                </h2>
-                <p className="mt-0.5 text-[13px] text-slate-600">
-                  คำนวณส่วนต่างเวลาจริงจากระบบ HIS ผ่าน R9 Gateway: ทำบัตร → ซักประวัติ → ตรวจ → การเงิน → ยา
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-bold text-[#003B73] tabular-nums">
-                  เวลารอรวมทุกจุด {totalJourneyMinutes} นาที
-                </span>
-                <button
-                  type="button"
-                  onClick={() => navigate('/settings/sla')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-[#003B73] transition hover:border-[#003B73]/30 hover:bg-sky-50"
-                >
-                  ตั้งค่าเกณฑ์ SLA
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
+      {/* Selected Multi-Hospital Comparison Card (shown when 2+ hospitals are selected) */}
+      {comparedHospitals.length >= 2 && (
+        <section
+          aria-label="เปรียบเทียบโรงพยาบาลที่เลือก"
+          className="rounded-xl border border-[#003B73]/25 bg-white p-5 shadow-sm"
+        >
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                <Building2 className="h-4 w-4 text-[#003B73]" />
+                เปรียบเทียบโรงพยาบาลที่เลือก ({comparedHospitals.length} แห่ง)
+              </h2>
+              <p className="text-[13px] text-slate-600">
+                เปรียบเทียบตัวชี้วัดสำคัญรายโรงพยาบาลแบบเคียงข้าง (OPD, IPD, Lab TAT และคะแนน Web App)
+              </p>
             </div>
 
-            {/* 5-Step Connected Flow Grid */}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
-              {steps.map((step, index) => {
-                const isOver = step.avgMinutes > step.slaTargetMinutes;
-                const isWarning = !isOver && step.avgMinutes >= step.slaTargetMinutes * 0.85;
-                const diff = step.avgMinutes - step.slaTargetMinutes;
-                const sharePct =
-                  totalJourneyMinutes > 0
-                    ? Math.round((step.avgMinutes / totalJourneyMinutes) * 100)
-                    : 0;
-                const isBottleneck = step.key === bottleneckKey && isOver;
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
+                {(
+                  [
+                    { key: 'wait', label: 'เวลารอเฉลี่ย (น.)' },
+                    { key: 'checkIn', label: 'เช็กอิน (%)' },
+                    { key: 'bor', label: 'ครองเตียง (%)' },
+                    { key: 'csat', label: 'คะแนน Web App' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setCompareMetric(opt.key)}
+                    className={`rounded-md px-2.5 py-1 transition ${
+                      compareMetric === opt.key
+                        ? 'bg-[#003B73] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedHospitalIds([])}
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+              >
+                ล้างการเลือก
+              </button>
+            </div>
+          </div>
 
-                return (
-                  <div key={step.key} className="relative flex min-w-0 flex-col">
-                    <div
-                      className={`flex h-full flex-col justify-between rounded-xl border p-3.5 transition ${
-                        isOver
-                          ? 'border-red-300 bg-red-50/20 shadow-xs'
-                          : isWarning
-                            ? 'border-amber-200 bg-amber-50/20'
-                            : 'border-slate-200/80 bg-slate-50/40'
-                      }`}
+          <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
+            {/* Left: CI Bar Chart Comparison */}
+            <div className="flex flex-col rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 xl:col-span-5">
+              <p className="mb-2 text-xs font-bold text-[#003B73]">
+                {compareMetric === 'wait'
+                  ? 'เปรียบเทียบเวลารอคอยเฉลี่ย (นาที)'
+                  : compareMetric === 'checkIn'
+                    ? 'เปรียบเทียบอัตราเช็กอินสำเร็จ (%)'
+                    : compareMetric === 'bor'
+                      ? 'เปรียบเทียบอัตราครองเตียง IPD (%)'
+                      : 'เปรียบเทียบคะแนนความพึงพอใจ Web App (เต็ม 5.0)'}
+              </p>
+              <div className="h-56 w-full flex-1">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={comparedHospitals}
+                    margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                    <XAxis
+                      dataKey="shortName"
+                      tick={{ fill: '#334155', fontSize: 11 }}
+                      axisLine={{ stroke: '#E2E8F0' }}
+                      tickLine={false}
+                      interval={0}
+                    />
+                    <YAxis
+                      tick={{ fill: '#475569', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                      domain={compareMetric === 'csat' ? [0, 5] : ['auto', 'auto']}
+                    />
+                    <Tooltip
+                      formatter={(value) => {
+                        const unit =
+                          compareMetric === 'wait'
+                            ? 'นาที'
+                            : compareMetric === 'csat'
+                              ? '/ 5.0'
+                              : '%';
+                        return [`${value} ${unit}`, 'ค่าที่วัดได้'];
+                      }}
+                      contentStyle={{
+                        borderRadius: '8px',
+                        border: '1px solid #E2E8F0',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Bar
+                      dataKey={
+                        compareMetric === 'wait'
+                          ? 'avgWait'
+                          : compareMetric === 'checkIn'
+                            ? 'checkInRate'
+                            : compareMetric === 'bor'
+                              ? 'borRate'
+                              : 'csat'
+                      }
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={48}
                     >
-                      {/* Step Pill & Status Badge */}
-                      <div>
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              isBottleneck
-                                ? 'bg-red-600 text-white'
-                                : 'bg-[#003B73]/10 text-[#003B73]'
-                            }`}
-                          >
-                            จุดที่ {step.stepNumber}
-                          </span>
-                          {isOver ? (
-                            <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700 tabular-nums">
-                              เกินเกณฑ์ (+{diff} น.)
-                            </span>
-                          ) : isWarning ? (
-                            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                              เฝ้าระวัง
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                              ปกติ
-                            </span>
-                          )}
-                        </div>
-
-                        <h3 className="mt-2 text-[13px] font-bold leading-snug text-slate-900">
-                          {step.label}
-                        </h3>
-
-                        {/* Primary Wait Metric */}
-                        <div className="mt-2 flex flex-wrap items-baseline gap-1.5">
-                          <span
-                            className={`text-2xl font-bold leading-none tabular-nums ${
-                              isOver ? 'text-red-600' : 'text-slate-900'
-                            }`}
-                          >
-                            {step.avgMinutes}
-                          </span>
-                          <span className="text-xs font-semibold text-slate-700">นาที</span>
-                          <span className="text-[11px] text-slate-500 tabular-nums">
-                            / เกณฑ์ ≤ {step.slaTargetMinutes} น.
-                          </span>
-                        </div>
-
-                        {/* Share Progress Bar */}
-                        <div className="mt-2.5">
-                          <div className="mb-1 flex items-center justify-between text-[11px] text-slate-500">
-                            <span>สัดส่วนเวลารอ</span>
-                            <span className="font-semibold text-slate-700 tabular-nums">
-                              {sharePct}%
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                isOver ? 'bg-[#EF4444]' : 'bg-[#00856A]'
-                              }`}
-                              style={{ width: `${Math.min(100, sharePct)}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Timestamp Formula Footer */}
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2 text-[11px]">
-                        <span className="truncate text-slate-500" title={step.timestampRange}>
-                          {step.timestampRange}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/history?dept=${step.departmentKey}`)}
-                          className="shrink-0 font-semibold text-[#003B73] transition hover:text-[#00856A] hover:underline"
-                        >
-                          ดูคิว →
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Desktop Arrow Connector */}
-                    {index < steps.length - 1 && (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -right-3 top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-xs md:flex"
-                      >
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
+                      {comparedHospitals.map((h, idx) => (
+                        <Cell
+                          key={h.id}
+                          fill={idx % 2 === 0 ? '#003B73' : '#00856A'}
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
-          </section>
-        );
-      })()}
+
+            {/* Right: Side-by-Side Comparison Table */}
+            <div className="overflow-x-auto rounded-xl border border-slate-200 xl:col-span-7">
+              {(() => {
+                const bestWait = Math.min(...comparedHospitals.map((h) => h.avgWait));
+                const bestCheckIn = Math.max(...comparedHospitals.map((h) => h.checkInRate));
+                const bestCsat = Math.max(...comparedHospitals.map((h) => h.csat));
+                return (
+                  <table className="w-full min-w-[600px] text-left text-[13px]">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                      <tr>
+                        <th className="px-3 py-2.5">โรงพยาบาล</th>
+                        <th className="px-2 py-2.5 text-right">นัดหมาย</th>
+                        <th className="px-2 py-2.5 text-right">เช็กอิน</th>
+                        <th className="px-2 py-2.5 text-right">รอเฉลี่ย</th>
+                        <th className="px-2 py-2.5 text-right">ครองเตียง</th>
+                        <th className="px-2 py-2.5 text-right">ICU ว่าง</th>
+                        <th className="px-2 py-2.5 text-right">Lab ด่วน</th>
+                        <th className="px-3 py-2.5 text-right">CSAT</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {comparedHospitals.map((h) => (
+                        <tr key={h.id} className="hover:bg-slate-50/70">
+                          <td className="px-3 py-2.5">
+                            <p className="font-semibold text-slate-900">{h.name}</p>
+                            <p className="text-[11px] text-slate-500">
+                              จ.{h.province} • {h.level}
+                            </p>
+                          </td>
+                          <td className="tabular-nums px-2 py-2.5 text-right font-semibold text-slate-800">
+                            {h.appointments.toLocaleString()}
+                          </td>
+                          <td
+                            className={`tabular-nums px-2 py-2.5 text-right font-bold ${
+                              h.checkInRate === bestCheckIn ? 'text-[#00856A]' : 'text-slate-800'
+                            }`}
+                          >
+                            {h.checkInRate}%
+                          </td>
+                          <td
+                            className={`tabular-nums px-2 py-2.5 text-right font-bold ${
+                              h.avgWait === bestWait ? 'text-[#00856A]' : 'text-slate-800'
+                            }`}
+                          >
+                            {h.avgWait} น.
+                          </td>
+                          <td className="tabular-nums px-2 py-2.5 text-right text-slate-700">
+                            {h.borRate}%
+                          </td>
+                          <td className="tabular-nums px-2 py-2.5 text-right text-slate-700">
+                            {h.icuAvailable}
+                          </td>
+                          <td className="tabular-nums px-2 py-2.5 text-right text-slate-700">
+                            {h.statTat} น.
+                          </td>
+                          <td
+                            className={`tabular-nums px-3 py-2.5 text-right font-bold ${
+                              h.csat === bestCsat ? 'text-[#00856A]' : 'text-slate-800'
+                            }`}
+                          >
+                            ★ {h.csat.toFixed(1)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              })()}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Main Asymmetric Split Grid: 8 cols Left | 4 cols Right */}
       <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
@@ -821,107 +783,56 @@ export function DashboardPage() {
               )}
             </div>
             <div className="grid grid-cols-1 items-center gap-6 pt-2 md:grid-cols-12">
-              {/* Dual Donuts: ยอดนัดหมาย & ยอดเช็กอินสำเร็จ */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:col-span-7">
-                {/* Donut 1: Appointments */}
-                <div className="flex flex-col items-center">
-                  <p className="mb-1 text-sm font-bold text-slate-900">ยอดนัดหมาย (ราย)</p>
-                  <div className="relative h-[220px] w-full max-w-[230px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={provinceSummaryData}
-                          dataKey="totalAppointments"
-                          nameKey="province"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={56}
-                          outerRadius={98}
-                          startAngle={90}
-                          endAngle={-270}
-                          paddingAngle={1.5}
-                          stroke="#FFFFFF"
-                          strokeWidth={2}
-                          label={renderProvinceSliceLabel}
-                          labelLine={false}
-                        >
-                          {provinceSummaryData.map((entry) => (
-                            <Cell key={`appt-${entry.name}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          formatter={(value) => [
-                            `${Number(value ?? 0).toLocaleString()} ราย`,
-                            'ยอดนัดหมาย',
-                          ]}
-                          contentStyle={{
-                            borderRadius: '8px',
-                            border: '1px solid #E2E8F0',
-                            fontSize: '12px',
-                          }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-2xl font-bold leading-none text-slate-900 tabular-nums">
-                        {provinceTotals.appointments.toLocaleString()}
-                      </span>
-                      <span className="mt-1 text-[11px] font-medium text-slate-500">รวม (ราย)</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Donut 2: Check-ins */}
-                <div className="flex flex-col items-center">
-                  <p className="mb-1 text-sm font-bold text-slate-900">ยอดเช็กอินสำเร็จ (ราย)</p>
-                  <div className="relative h-[220px] w-full max-w-[230px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={provinceSummaryData}
-                          dataKey="totalCheckIns"
-                          nameKey="province"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={56}
-                          outerRadius={98}
-                          startAngle={90}
-                          endAngle={-270}
-                          paddingAngle={1.5}
-                          stroke="#FFFFFF"
-                          strokeWidth={2}
-                          label={renderProvinceSliceLabel}
-                          labelLine={false}
-                        >
-                          {provinceSummaryData.map((entry) => (
-                            <Cell key={`chk-${entry.name}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          formatter={(value) => [
-                            `${Number(value ?? 0).toLocaleString()} ราย`,
-                            'เช็กอินสำเร็จ',
-                          ]}
-                          contentStyle={{
-                            borderRadius: '8px',
-                            border: '1px solid #E2E8F0',
-                            fontSize: '12px',
-                          }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-2xl font-bold leading-none text-slate-900 tabular-nums">
-                        {provinceTotals.checkIns.toLocaleString()}
-                      </span>
-                      <span className="mt-1 text-[11px] font-medium text-slate-500">รวม (ราย)</span>
-                    </div>
+              {/* Single Donut: ยอดเช็กอินสำเร็จ */}
+              <div className="flex flex-col items-center md:col-span-5">
+                <p className="mb-1 text-sm font-bold text-slate-900">ยอดเช็กอินสำเร็จ (ราย)</p>
+                <div className="relative h-[220px] w-full max-w-[230px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={provinceSummaryData}
+                        dataKey="totalCheckIns"
+                        nameKey="province"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={56}
+                        outerRadius={98}
+                        startAngle={90}
+                        endAngle={-270}
+                        paddingAngle={1.5}
+                        stroke="#FFFFFF"
+                        strokeWidth={2}
+                        label={renderProvinceSliceLabel}
+                        labelLine={false}
+                      >
+                        {provinceSummaryData.map((entry) => (
+                          <Cell key={`chk-${entry.name}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        formatter={(value) => [
+                          `${Number(value ?? 0).toLocaleString()} ราย`,
+                          'เช็กอินสำเร็จ',
+                        ]}
+                        contentStyle={{
+                          borderRadius: '8px',
+                          border: '1px solid #E2E8F0',
+                          fontSize: '12px',
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-2xl font-bold leading-none text-slate-900 tabular-nums">
+                      {provinceTotals.checkIns.toLocaleString()}
+                    </span>
+                    <span className="mt-1 text-[11px] font-medium text-slate-500">รวม (ราย)</span>
                   </div>
                 </div>
               </div>
 
               {/* Right Column: Province Detail Table */}
-              <div className="md:col-span-5 md:border-l md:border-slate-200/80 md:pl-6">
+              <div className="md:col-span-7 md:border-l md:border-slate-200/80 md:pl-6">
                 <h3 className="mb-3 text-sm font-bold text-slate-900">รายละเอียดรายจังหวัด</h3>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-[13px]">
@@ -1010,7 +921,7 @@ export function DashboardPage() {
                     กราฟเส้น
                   </button>
                 </div>
-                <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-[#003B73]">
                   Peak: 08:30 - 11:30 น.
                 </span>
               </div>
@@ -1036,7 +947,7 @@ export function DashboardPage() {
                   <ReferenceArea
                     x1="09:00"
                     x2="11:00"
-                    fill="#FEF3C7"
+                    fill="#E0F2FE"
                     fillOpacity={0.55}
                     strokeOpacity={0}
                   />
@@ -1059,8 +970,8 @@ export function DashboardPage() {
                         {chartData.map((entry) => (
                           <Cell
                             key={entry.hour}
-                            fill={entry.isPeak ? '#003B73' : '#64748B'}
-                            fillOpacity={entry.isPeak ? 1 : 0.75}
+                            fill={entry.isPeak ? '#003B73' : '#7B9EC0'}
+                            fillOpacity={entry.isPeak ? 1 : 0.8}
                           />
                         ))}
                       </Bar>
@@ -1099,10 +1010,10 @@ export function DashboardPage() {
                       type="monotone"
                       dataKey="trend"
                       name="เส้นแนวโน้ม (Trend)"
-                      stroke="#F59E0B"
+                      stroke="#1D6FA5"
                       strokeWidth={2.5}
                       strokeDasharray={chartView === 'line' ? '5 4' : undefined}
-                      dot={{ r: 3.5, fill: '#F59E0B', strokeWidth: 1.5, stroke: '#FFFFFF' }}
+                      dot={{ r: 3.5, fill: '#1D6FA5', strokeWidth: 1.5, stroke: '#FFFFFF' }}
                       activeDot={{ r: 5 }}
                     />
                   )}
@@ -1134,11 +1045,36 @@ export function DashboardPage() {
             <p className="tabular-nums mt-0.5 text-xs text-slate-600">
               รอเฉลี่ย {domainSummary.opd.avgWaitMinutes} นาที (เกณฑ์ ≤ 90 น.)
             </p>
-            <p className="tabular-nums mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
-              นัดหมาย {domainSummary.opd.appointmentPct}% (
-              {domainSummary.opd.appointmentCount.toLocaleString()}) • Walk-in{' '}
-              {domainSummary.opd.walkInPct}% ({domainSummary.opd.walkInCount.toLocaleString()})
-            </p>
+            <div className="mt-2.5 border-t border-slate-100 pt-2.5">
+              <div
+                className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200"
+                role="img"
+                aria-label={`นัดหมาย ${domainSummary.opd.appointmentPct}% และ Walk-in ${domainSummary.opd.walkInPct}%`}
+              >
+                <div
+                  className="h-full bg-[#003B73] transition-all duration-300"
+                  style={{ width: `${domainSummary.opd.appointmentPct}%` }}
+                  title={`นัดหมาย ${domainSummary.opd.appointmentPct}% (${domainSummary.opd.appointmentCount.toLocaleString()} ราย)`}
+                />
+                <div
+                  className="h-full bg-slate-300 transition-all duration-300"
+                  style={{ width: `${domainSummary.opd.walkInPct}%` }}
+                  title={`Walk-in ${domainSummary.opd.walkInPct}% (${domainSummary.opd.walkInCount.toLocaleString()} ราย)`}
+                />
+              </div>
+              <div className="tabular-nums mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#003B73]">
+                  <span className="h-2 w-2 rounded-xs bg-[#003B73]" />
+                  นัดหมาย {domainSummary.opd.appointmentPct}% (
+                  {domainSummary.opd.appointmentCount.toLocaleString()})
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-slate-500">
+                  <span className="h-2 w-2 rounded-xs bg-slate-300" />
+                  Walk-in {domainSummary.opd.walkInPct}% (
+                  {domainSummary.opd.walkInCount.toLocaleString()})
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* IPD Bed Capacity Card */}
@@ -1148,12 +1084,12 @@ export function DashboardPage() {
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-amber-50 p-1.5 text-amber-700">
+                <div className="rounded-lg bg-sky-50 p-1.5 text-[#003B73]">
                   <Bed className="h-4 w-4" />
                 </div>
                 <h3 className="text-sm font-bold text-slate-900">ผู้ป่วยใน (IPD &amp; เตียงว่าง)</h3>
               </div>
-              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+              <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-[#003B73]">
                 เฝ้าระวัง {domainSummary.ipd.nearFullCount} รพ.
               </span>
             </div>
@@ -1165,25 +1101,43 @@ export function DashboardPage() {
               {domainSummary.ipd.icuAvailableBeds} เตียง)
             </p>
 
-            <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+            <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
               {domainSummary.ipd.byLevel.map((lvl) => (
-                <div key={lvl.label}>
-                  <div className="mb-1 flex items-center justify-between text-[11px]">
-                    <span className="font-semibold text-slate-700">{lvl.label}</span>
-                    <span className="tabular-nums text-slate-600">
-                      <strong className="text-slate-900">{lvl.borRate}%</strong> • ICU ว่าง{' '}
-                      {lvl.icuAvailable}
+                <div
+                  key={lvl.label}
+                  className="flex flex-col items-center rounded-lg border border-slate-100 bg-slate-50/50 px-1.5 py-2 text-center"
+                >
+                  <div className="relative h-14 w-14">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={[
+                            { name: 'ครองเตียง', value: lvl.borRate },
+                            { name: 'ว่าง', value: Math.max(0, 100 - lvl.borRate) },
+                          ]}
+                          dataKey="value"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={18}
+                          outerRadius={25}
+                          startAngle={90}
+                          endAngle={-270}
+                          stroke="none"
+                          isAnimationActive={false}
+                        >
+                          <Cell fill="#003B73" />
+                          <Cell fill="#E2E8F0" />
+                        </Pie>
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <span className="tabular-nums pointer-events-none absolute inset-0 flex items-center justify-center text-[10px] font-bold text-[#003B73]">
+                      {Math.round(lvl.borRate)}%
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${Math.min(100, lvl.borRate)}%`,
-                        backgroundColor: lvl.color,
-                      }}
-                    />
-                  </div>
+                  <p className="mt-1 text-xs font-bold text-slate-900">{lvl.label}</p>
+                  <p className="tabular-nums text-[10px] text-slate-500">
+                    ICU ว่าง {lvl.icuAvailable}
+                  </p>
                 </div>
               ))}
             </div>
@@ -1331,8 +1285,10 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Success Rate Trend Line Chart */}
-      <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      {/* Paired Row: Success Rate Trend (5 cols) | Hospital Performance Table (7 cols) */}
+      <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
+        {/* Success Rate Trend Line Chart */}
+        <div className="flex min-w-0 flex-col rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm xl:col-span-5">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
@@ -1353,7 +1309,7 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <div className="h-64 w-full">
+        <div className="min-h-[260px] w-full flex-1">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={successTrendData} margin={{ top: 10, right: 20, left: -10, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
@@ -1374,12 +1330,12 @@ export function DashboardPage() {
               />
               <ReferenceLine
                 y={85}
-                stroke="#F59E0B"
+                stroke="#64748B"
                 strokeDasharray="5 4"
                 label={{
                   value: 'เป้าหมาย 85%',
                   position: 'insideTopRight',
-                  fill: '#B45309',
+                  fill: '#475569',
                   fontSize: 11,
                 }}
               />
@@ -1416,7 +1372,7 @@ export function DashboardPage() {
       </div>
 
       {/* Hospital Performance Table (89 hospitals sorted by highest wait time) */}
-      <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <div className="flex min-w-0 flex-col rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm xl:col-span-7">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-slate-900">
@@ -1482,7 +1438,7 @@ export function DashboardPage() {
             </button>
           </div>
         </div>
-        <div className="max-h-[300px] overflow-auto rounded-lg border border-slate-200">
+        <div className="max-h-[320px] flex-1 overflow-auto rounded-lg border border-slate-200">
           <table className="w-full min-w-[580px] text-left text-[13px]">
             <thead className="sticky top-0 z-10 bg-slate-50">
               <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600">
@@ -1562,6 +1518,322 @@ export function DashboardPage() {
               })}
             </tbody>
           </table>
+        </div>
+      </div>
+      </div>
+
+      {/* 5-Step Patient Journey Wait-Time Breakdown Card (HIS Timestamp Flow) */}
+      {(() => {
+        const steps = domainSummary.journeySteps;
+        const totalJourneyMinutes = steps.reduce((sum, s) => sum + s.avgMinutes, 0);
+
+        return (
+          <section
+            aria-label="ระยะเวลารอคอยเฉลี่ยแยกตามจุดบริการ"
+            className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm"
+          >
+            {/* Card Header */}
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                  <Clock className="h-4 w-4 text-[#003B73]" />
+                  ระยะเวลารอคอยเฉลี่ยแยกตามจุดบริการ (HIS Timestamp Flow)
+                </h2>
+                <p className="mt-0.5 text-[13px] text-slate-600">
+                  คำนวณส่วนต่างเวลาจริงจากระบบ HIS ผ่าน R9 Gateway: ทำบัตร → ซักประวัติ → ตรวจ → การเงิน → ยา
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-bold text-[#003B73] tabular-nums">
+                  เวลารอรวมทุกจุด {totalJourneyMinutes} นาที
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/settings/sla')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-[#003B73] transition hover:border-[#003B73]/30 hover:bg-sky-50"
+                >
+                  ตั้งค่าเกณฑ์ SLA
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* 5-Step Connected Flow Grid */}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
+              {steps.map((step, index) => {
+                const isOver = step.avgMinutes > step.slaTargetMinutes;
+                const isWarning = !isOver && step.avgMinutes >= step.slaTargetMinutes * 0.85;
+                const diff = step.avgMinutes - step.slaTargetMinutes;
+                const sharePct =
+                  totalJourneyMinutes > 0
+                    ? Math.round((step.avgMinutes / totalJourneyMinutes) * 100)
+                    : 0;
+
+                return (
+                  <div key={step.key} className="relative flex min-w-0 flex-col">
+                    <div className="flex h-full flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 transition">
+                      {/* Step Pill & Status Badge */}
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="inline-flex items-center rounded-full bg-[#003B73]/10 px-2 py-0.5 text-[10px] font-bold text-[#003B73]">
+                            จุดที่ {step.stepNumber}
+                          </span>
+                          {isOver ? (
+                            <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700 tabular-nums">
+                              เกินเกณฑ์ (+{diff} น.)
+                            </span>
+                          ) : isWarning ? (
+                            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                              เฝ้าระวัง
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                              ปกติ
+                            </span>
+                          )}
+                        </div>
+
+                        <h3 className="mt-2 text-[13px] font-bold leading-snug text-slate-900">
+                          {step.label}
+                        </h3>
+
+                        {/* Primary Wait Metric */}
+                        <div className="mt-2 flex flex-wrap items-baseline gap-1.5">
+                          <span className="text-2xl font-bold leading-none text-slate-900 tabular-nums">
+                            {step.avgMinutes}
+                          </span>
+                          <span className="text-xs font-semibold text-slate-700">นาที</span>
+                          <span className="text-[11px] text-slate-500 tabular-nums">
+                            / เกณฑ์ ≤ {step.slaTargetMinutes} น.
+                          </span>
+                        </div>
+
+                        {/* Share Progress Bar */}
+                        <div className="mt-2.5">
+                          <div className="mb-1 flex items-center justify-between text-[11px] text-slate-500">
+                            <span>สัดส่วนเวลารอ</span>
+                            <span className="font-semibold text-slate-700 tabular-nums">
+                              {sharePct}%
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                            <div
+                              className="h-full rounded-full bg-[#00856A] transition-all duration-300"
+                              style={{ width: `${Math.min(100, sharePct)}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Timestamp Formula Footer */}
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2 text-[11px]">
+                        <span className="truncate text-slate-500" title={step.timestampRange}>
+                          {step.timestampRange}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/history?dept=${step.departmentKey}`)}
+                          className="shrink-0 font-semibold text-[#003B73] transition hover:text-[#00856A] hover:underline"
+                        >
+                          ดูคิว →
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Desktop Arrow Connector */}
+                    {index < steps.length - 1 && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -right-3 top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-xs md:flex"
+                      >
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
+
+      {/* Bottleneck Alert Panel (PieChart Left | List Right) */}
+      <div
+        id="sla-bottleneck-section"
+        className="scroll-mt-28 min-w-0 rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm"
+      >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              จุดบริการที่รอคิวนานเกินเกณฑ์ SLA
+            </h2>
+            <p className="text-xs text-slate-500">
+              คลิกที่ส่วนของกราฟ Donut เพื่อกรองดูรายชื่อแผนกตามสถานะ
+            </p>
+          </div>
+          {slaStatusFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setSlaStatusFilter('all')}
+              className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
+            >
+              แสดงทั้งหมด ({sortedBottlenecks.length})
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+          {/* Donut Chart Left + 3 Status Cards Right */}
+          <div className="grid grid-cols-1 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:grid-cols-12 lg:col-span-5">
+            <div className="relative h-44 w-full sm:col-span-6">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={slaDonutData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={42}
+                    outerRadius={64}
+                    paddingAngle={3}
+                    className="cursor-pointer outline-none"
+                    onClick={(_, index) => {
+                      const clicked = slaDonutData[index];
+                      if (clicked) toggleSlaFilter(clicked.key);
+                    }}
+                  >
+                    {slaDonutData.map((entry) => {
+                      const isSelected = slaStatusFilter === entry.key;
+                      const isDimmed = slaStatusFilter !== 'all' && !isSelected;
+                      return (
+                        <Cell
+                          key={entry.name}
+                          fill={entry.color}
+                          fillOpacity={isDimmed ? 0.35 : 1}
+                          stroke={isSelected ? '#0F172A' : '#FFFFFF'}
+                          strokeWidth={isSelected ? 2 : 1}
+                        />
+                      );
+                    })}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value) => [`${value} จุดบริการ`, 'จำนวน']}
+                    contentStyle={{
+                      borderRadius: '8px',
+                      border: '1px solid #E2E8F0',
+                      fontSize: '12px',
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="tabular-nums text-xl font-bold text-slate-900">
+                  {displayedBottlenecks.length}
+                </span>
+                <span className="text-[10px] font-medium text-slate-500">จุดบริการ</span>
+              </div>
+            </div>
+            <div className="space-y-2 sm:col-span-6">
+              {slaDonutData.map((item) => {
+                const isSelected = slaStatusFilter === item.key;
+                return (
+                  <button
+                    key={item.name}
+                    type="button"
+                    onClick={() => toggleSlaFilter(item.key)}
+                    className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-2 text-left text-xs transition ${
+                      isSelected
+                        ? 'border-[#003B73] bg-sky-50/70 ring-1 ring-[#003B73]/30'
+                        : 'border-slate-200 bg-white hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="font-semibold text-slate-800">{item.name}</span>
+                    </div>
+                    <span className="tabular-nums font-bold text-slate-900">
+                      {item.value} จุด
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* SLA Table Right (Matched Height & Scrollable) */}
+          <div className="max-h-[220px] min-w-0 overflow-auto rounded-xl border border-slate-200 lg:col-span-7">
+            <table className="w-full min-w-[480px] text-left text-[13px]">
+              <thead className="sticky top-0 z-10 bg-slate-50">
+                <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600">
+                  <th className="px-3 py-2.5">จุดบริการ / แผนก</th>
+                  <th className="px-2 py-2.5 text-right">คิวรอ</th>
+                  <th className="px-2 py-2.5 text-right">รอเฉลี่ย / เกณฑ์</th>
+                  <th className="px-2 py-2.5">สถานะ</th>
+                  <th className="px-3 py-2.5 text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {displayedBottlenecks.map((item) => {
+                  const badge =
+                    item.severity === 'critical'
+                      ? { text: 'เกินเกณฑ์ SLA', cls: 'bg-red-50 text-red-700 border-red-200' }
+                      : item.severity === 'warning'
+                        ? { text: 'เฝ้าระวัง', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
+                        : { text: 'ปกติ', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+                  return (
+                    <tr key={item.id} className="hover:bg-slate-50/70">
+                      <td className="px-3 py-2.5 font-medium text-slate-900">
+                        <span>{item.servicePoint}</span>
+                        {isAllHospitals && item.hospitalName && (
+                          <span className="block text-[12px] font-normal text-slate-600">
+                            • {item.hospitalName}
+                          </span>
+                        )}
+                      </td>
+                      <td className="tabular-nums px-2 py-2.5 text-right font-semibold text-slate-800">
+                        {item.currentWaitingQueues}
+                      </td>
+                      <td className="tabular-nums px-2 py-2.5 text-right text-xs">
+                        <span
+                          className={`font-bold ${
+                            item.severity === 'critical'
+                              ? 'text-[#EF4444]'
+                              : item.severity === 'warning'
+                                ? 'text-[#F59E0B]'
+                                : 'text-slate-800'
+                          }`}
+                        >
+                          {item.currentAvgWaitMinutes} น.
+                        </span>
+                        <span className="text-slate-500"> / {item.criticalOverMinutes} น.</span>
+                      </td>
+                      <td className="px-2 py-2.5">
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}
+                        >
+                          {badge.text}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/history?dept=${item.departmentKey}`)}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-[#003B73] hover:bg-sky-50"
+                        >
+                          ดูคิว
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 

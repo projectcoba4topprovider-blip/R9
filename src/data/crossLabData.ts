@@ -235,6 +235,8 @@ export const CROSS_LAB_RESULTS: LabResultRow[] = [
     unit: 'ng/mL',
     refRange: '< 0.04',
     status: 'high',
+    isCritical: true,
+    sopRuleId: 'sop-troponin',
   },
   {
     id: 'lab-302',
@@ -244,10 +246,12 @@ export const CROSS_LAB_RESULTS: LabResultRow[] = [
     testName: 'Potassium (K+)',
     loincCode: 'LOINC 2823-3',
     labGroup: 'เคมีคลินิก',
-    value: '5.4',
+    value: '6.1',
     unit: 'mEq/L',
     refRange: '3.5 - 5.1',
     status: 'high',
+    isCritical: true,
+    sopRuleId: 'sop-k',
   },
   {
     id: 'lab-303',

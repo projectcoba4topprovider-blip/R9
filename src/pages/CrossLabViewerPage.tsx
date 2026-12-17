@@ -346,7 +346,15 @@ export function CrossLabViewerPage() {
                         {row.sourceHospital}
                       </td>
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900">{row.testName}</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="font-semibold text-slate-900">{row.testName}</p>
+                          {row.isCritical && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#EF4444] px-2 py-0.5 text-[10px] font-bold text-white">
+                              <span className="h-1.5 w-1.5 animate-ping rounded-full bg-white" />
+                              ค่าวิกฤต (Critical)
+                            </span>
+                          )}
+                        </div>
                         <p className="tabular-nums text-[11px] text-slate-500">
                           {row.loincCode} • {row.labGroup}
                         </p>
@@ -404,7 +412,15 @@ export function CrossLabViewerPage() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-semibold text-slate-900">{row.testName}</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-semibold text-slate-900">{row.testName}</p>
+                        {row.isCritical && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#EF4444] px-2 py-0.5 text-[10px] font-bold text-white">
+                            <span className="h-1.5 w-1.5 animate-ping rounded-full bg-white" />
+                            ค่าวิกฤต (Critical)
+                          </span>
+                        )}
+                      </div>
                       <p className="tabular-nums text-[11px] text-slate-500">
                         {row.loincCode} • {row.labGroup}
                       </p>

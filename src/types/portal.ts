@@ -242,6 +242,8 @@ export interface LabResultRow {
   unit: string;
   refRange: string;
   status: 'normal' | 'high' | 'low';
+  isCritical?: boolean;
+  sopRuleId?: string;
 }
 
 export interface LabTrendPoint {
@@ -276,7 +278,8 @@ export type AuditAccessBadge =
   | 'e-Referral'
   | 'Break-Glass'
   | 'Sensitive Unlock'
-  | 'Role & Access Update';
+  | 'Role & Access Update'
+  | 'Critical Value Read-Back';
 
 export type AccountStatus = 'active' | 'pending' | 'suspended';
 
@@ -296,6 +299,70 @@ export interface ManagedStaffUser {
   status: AccountStatus;
   crossLabEnabled: boolean;
   requestedOrUpdatedAt: string;
+}
+
+export type CriticalLabCategory =
+  | 'เคมีคลินิก'
+  | 'ก๊าซในเลือด'
+  | 'โลหิตวิทยา'
+  | 'การแข็งตัวของเลือด'
+  | 'จุลชีววิทยา & จุลทรรศนศาสตร์'
+  | 'ธนาคารเลือด'
+  | 'ระดับยาและสารพิษ';
+
+export type CriticalAlertStatus =
+  | 'pending_verify'
+  | 'notifying'
+  | 'readback_confirmed'
+  | 'escalated';
+
+export interface CriticalLabSopRule {
+  id: string;
+  category: CriticalLabCategory;
+  testName: string;
+  loincCodes?: string[];
+  criticalCriteria: string;
+  immediateActions: string[];
+  departments: string[];
+  professions: string[];
+  treatmentDrugs: string[];
+  causativeDrugs: string[];
+  pharmacyPrecautions: {
+    drugDrug: string;
+    drugClass: string;
+    drugLab: string;
+    drugDisease: string;
+    drugPatient: string;
+  };
+}
+
+export interface CriticalCommunicationLog {
+  id: string;
+  date: string;
+  detectedTime: string;
+  patientName: string;
+  hn: string;
+  cidMasked: string;
+  hospitalName: string;
+  wardOrDept: string;
+  testName: string;
+  criticalValueText: string;
+  sopRuleId: string;
+  notifiedTime?: string;
+  tatMinutes?: number;
+  notifierName: string;
+  receiverName?: string;
+  readBackVerified: boolean;
+  readBackChecklist: {
+    patientName: boolean;
+    hn: boolean;
+    labName: boolean;
+    valueAndUnit: boolean;
+  };
+  specimenVerified: boolean;
+  pharmacyConsulted: boolean;
+  pharmacyNote?: string;
+  status: CriticalAlertStatus;
 }
 
 export interface PdpaAuditLogEntry {

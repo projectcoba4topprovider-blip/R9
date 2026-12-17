@@ -1,11 +1,16 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  AlertOctagon,
   Building2,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   FileText,
   FlaskConical,
+  Pill,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -19,6 +24,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { CRITICAL_LAB_SOP_RULES } from '../data/criticalLabSopData';
 import { LAB_TREND_SERIES } from '../data/crossLabData';
 import type { LabResultRow, LabTrendPoint } from '../types/portal';
 
@@ -69,6 +75,17 @@ export function LabDetailModal({
   patientCidMasked,
   onClose,
 }: LabDetailModalProps) {
+  const navigate = useNavigate();
+  const [sopExpanded, setSopExpanded] = useState(true);
+
+  const matchedSopRule = useMemo(
+    () =>
+      lab.sopRuleId
+        ? CRITICAL_LAB_SOP_RULES.find((r) => r.id === lab.sopRuleId) ?? null
+        : null,
+    [lab.sopRuleId],
+  );
+
   const matchedSeries = useMemo(() => {
     if (patientId !== 'pat-1') return undefined;
     const lower = lab.testName.toLowerCase();
@@ -291,6 +308,81 @@ export function LabDetailModal({
             </p>
             <p className="mt-1 leading-relaxed text-slate-700">{clinicalNote}</p>
           </div>
+
+          {/* Collapsible SOP-LAB-PHARM-001 Decision Support Card */}
+          {(lab.isCritical || matchedSopRule) && matchedSopRule && (
+            <div className="overflow-hidden rounded-xl border border-red-200 bg-red-50/40 text-xs">
+              <button
+                type="button"
+                onClick={() => setSopExpanded((prev) => !prev)}
+                className="flex w-full items-center justify-between gap-2 bg-red-50 px-4 py-2.5 text-left font-bold text-[#EF4444] transition hover:bg-red-100/70"
+              >
+                <span className="flex items-center gap-2">
+                  <AlertOctagon className="h-4 w-4 shrink-0" />
+                  แนวทาง SOP &amp; ข้อควรระวังด้านเภสัชกรรม (SOP-LAB-PHARM-001)
+                </span>
+                {sopExpanded ? (
+                  <ChevronUp className="h-4 w-4 shrink-0" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 shrink-0" />
+                )}
+              </button>
+
+              {sopExpanded && (
+                <div className="space-y-3 p-4">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="rounded-lg border border-emerald-200 bg-white p-2.5">
+                      <p className="mb-1 flex items-center gap-1 font-bold text-[#00856A]">
+                        <Pill className="h-3.5 w-3.5" />
+                        ยารักษา / Antidotes
+                      </p>
+                      <p className="text-slate-700">{matchedSopRule.treatmentDrugs.join(', ')}</p>
+                    </div>
+                    <div className="rounded-lg border border-red-200 bg-white p-2.5">
+                      <p className="mb-1 font-bold text-[#EF4444]">ยาสาเหตุที่ต้องเฝ้าระวัง / หยุดใช้</p>
+                      <p className="text-slate-700">{matchedSopRule.causativeDrugs.join(', ')}</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 rounded-lg border border-slate-200 bg-white p-3 text-[11px] text-slate-700">
+                    <p>
+                      <strong className="text-[#003B73]">ยากับยา:</strong>{' '}
+                      {matchedSopRule.pharmacyPrecautions.drugDrug}
+                    </p>
+                    <p>
+                      <strong className="text-[#003B73]">ยากับกลุ่มยา:</strong>{' '}
+                      {matchedSopRule.pharmacyPrecautions.drugClass}
+                    </p>
+                    <p>
+                      <strong className="text-[#003B73]">ยากับแล็บ:</strong>{' '}
+                      {matchedSopRule.pharmacyPrecautions.drugLab}
+                    </p>
+                    <p>
+                      <strong className="text-[#003B73]">ยากับโรค:</strong>{' '}
+                      {matchedSopRule.pharmacyPrecautions.drugDisease}
+                    </p>
+                    <p>
+                      <strong className="text-[#003B73]">ยากับผู้ป่วย:</strong>{' '}
+                      {matchedSopRule.pharmacyPrecautions.drugPatient}
+                    </p>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        navigate('/cross-lab/critical-values');
+                      }}
+                      className="rounded-lg bg-[#EF4444] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-red-600"
+                    >
+                      เปิดระบบแจ้งเตือน &amp; Read-Back (SOP-LAB-PHARM-001) →
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="flex items-center gap-2 text-[11px] text-slate-500">
             <ShieldCheck className="h-3.5 w-3.5 text-[#00856A]" />

@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Clock,
   FlaskConical,
+  GitCompareArrows,
   History,
   LayoutDashboard,
   LogOut,
@@ -12,14 +13,15 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
-  Shield,
   ShieldCheck,
+  Siren,
   UserCog,
   X,
 } from 'lucide-react';
 import { R9_LOGO_DATA_URI } from '../assets/r9Logo';
 import { MultiLevelSelect } from './MultiLevelSelect';
 import { MultiProvinceSelect } from './MultiProvinceSelect';
+import { OtherSettingsControl } from './OtherSettingsControl';
 import { SearchableHospitalSelect } from './SearchableHospitalSelect';
 import { UserProfileModal } from './UserProfileModal';
 import { usePortal } from '../context/PortalContext';
@@ -53,6 +55,13 @@ const NAV_GROUPS: NavGroup[] = [
         routeCheck: '/dashboard',
       },
       {
+        id: 'nav-benchmark',
+        path: '/benchmark',
+        label: 'เปรียบเทียบโรงพยาบาล',
+        icon: GitCompareArrows,
+        routeCheck: '/benchmark',
+      },
+      {
         id: 'nav-history',
         path: '/history',
         label: 'ประวัติคิวและบริการ',
@@ -71,6 +80,13 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'ผล Lab ข้ามโรงพยาบาล',
         icon: FlaskConical,
         routeCheck: '/cross-lab/search',
+      },
+      {
+        id: 'nav-critical-lab',
+        path: '/cross-lab/critical-values',
+        label: 'รายงานค่าวิกฤต & เภสัชกรรม',
+        icon: Siren,
+        routeCheck: '/cross-lab/critical-values',
       },
       {
         id: 'nav-audit',
@@ -115,6 +131,10 @@ const PAGE_HEADER_META: Record<string, { group: string; title: string }> = {
     group: 'ภาพรวมและบริการ',
     title: 'แดชบอร์ดผู้บริหาร — ติดตามบริการและคิวเรียลไทม์ (89 รพ. เขตสุขภาพที่ 9)',
   },
+  '/benchmark': {
+    group: 'ภาพรวมและบริการ',
+    title: 'เปรียบเทียบประสิทธิภาพโรงพยาบาล (Benchmarking • 89 แห่ง)',
+  },
   '/history': {
     group: 'ภาพรวมและบริการ',
     title: 'ประวัติคิวและบริการ',
@@ -126,6 +146,10 @@ const PAGE_HEADER_META: Record<string, { group: string; title: string }> = {
   '/cross-lab/viewer': {
     group: 'เชื่อมโยงข้อมูลและ PDPA',
     title: 'ผล Lab ข้ามโรงพยาบาล • รายละเอียดผลตรวจ',
+  },
+  '/cross-lab/critical-values': {
+    group: 'เชื่อมโยงข้อมูลและ PDPA',
+    title: 'รายงานค่าวิกฤตและเภสัชกรรม (SOP-LAB-PHARM-001)',
   },
   '/cross-lab/audit-log': {
     group: 'เชื่อมโยงข้อมูลและ PDPA',
@@ -150,9 +174,11 @@ const HEADER_FILTER_CONFIG: Record<
   { province: boolean; level: boolean; hospital: boolean; timeframe: boolean }
 > = {
   '/dashboard': { province: true, level: true, hospital: true, timeframe: true },
+  '/benchmark': { province: false, level: false, hospital: false, timeframe: false },
   '/history': { province: false, level: false, hospital: true, timeframe: false },
   '/cross-lab/search': { province: false, level: false, hospital: false, timeframe: false },
   '/cross-lab/viewer': { province: false, level: false, hospital: false, timeframe: false },
+  '/cross-lab/critical-values': { province: false, level: false, hospital: false, timeframe: false },
   '/cross-lab/audit-log': { province: false, level: false, hospital: false, timeframe: false },
   '/settings/quota': { province: false, level: false, hospital: true, timeframe: false },
   '/settings/sla': { province: false, level: false, hospital: true, timeframe: false },
@@ -178,7 +204,11 @@ export function LayoutShell() {
     setTimeframeFilter,
     selectedDate,
     setSelectedDate,
+    criticalLogs,
+    themeColor,
   } = usePortal();
+
+  const pendingCriticalCount = criticalLogs.filter((c) => c.status !== 'readback_confirmed').length;
 
   const individualHospitals = hospitals.filter((h) => h.id !== 'hosp-all');
 
@@ -208,7 +238,10 @@ export function LayoutShell() {
   };
 
   const renderSidebar = (collapsed: boolean) => (
-    <div className="flex h-full flex-col bg-[#003B73] text-white">
+    <div
+      className="flex h-full flex-col bg-[#003B73] text-white transition-colors duration-200"
+      style={{ backgroundColor: themeColor }}
+    >
       {/* Brand Header */}
       <div
         className={`flex border-b border-white/15 py-4 ${
@@ -286,7 +319,7 @@ export function LayoutShell() {
                     aria-label={collapsed ? item.label : undefined}
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
-                      `flex min-h-[38px] items-center rounded-lg py-2 text-[13px] font-medium transition-colors duration-150 ${
+                      `relative flex min-h-[38px] items-center rounded-lg py-2 text-[13px] font-medium transition-colors duration-150 ${
                         collapsed ? 'justify-center px-2' : 'gap-2.5 px-2.5'
                       } ${
                         isActive
@@ -296,7 +329,18 @@ export function LayoutShell() {
                     }
                   >
                     <Icon className={`shrink-0 ${collapsed ? 'h-5 w-5' : 'h-4 w-4'}`} />
-                    {!collapsed && <span className="truncate leading-snug">{item.label}</span>}
+                    {!collapsed && <span className="flex-1 truncate leading-snug">{item.label}</span>}
+                    {item.id === 'nav-critical-lab' && pendingCriticalCount > 0 && (
+                      <span
+                        className={`tabular-nums inline-flex items-center justify-center rounded-full bg-[#EF4444] font-bold text-white ${
+                          collapsed
+                            ? 'absolute right-1.5 top-1 h-4 min-w-[16px] px-1 text-[9px]'
+                            : 'px-1.5 py-0.5 text-[10px]'
+                        }`}
+                      >
+                        {pendingCriticalCount}
+                      </span>
+                    )}
                   </NavLink>
                 );
               })}
@@ -369,9 +413,24 @@ export function LayoutShell() {
               <Pencil className="h-3.5 w-3.5 shrink-0 text-sky-300/70 opacity-0 transition group-hover:opacity-100" />
             </div>
             <div className="mt-2.5 flex items-center justify-between gap-2">
-              <span className="rounded-full border border-emerald-400/40 bg-[#00856A]/25 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-200">
-                {ROLE_META[role].shortLabel}
-              </span>
+              <select
+                id="account-role-switcher"
+                value={role}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  handleRoleChange(e.target.value as UserRole);
+                }}
+                aria-label="สลับบทบาทผู้ใช้งาน (Role Switcher)"
+                title="สลับบทบาทผู้ใช้งาน"
+                className="max-w-[148px] cursor-pointer truncate rounded-full border border-emerald-400/40 bg-[#00856A]/25 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-100 outline-none transition hover:bg-[#00856A]/40 [&>option]:bg-[#002850] [&>option]:text-white"
+              >
+                <option value="executive">ผู้บริหาร (Executive)</option>
+                <option value="opd_staff">หัวหน้าแผนก (OPD Staff)</option>
+                <option value="physician">แพทย์ (Physician)</option>
+                <option value="nurse_pharmacist">พยาบาล / เภสัชกร</option>
+                <option value="it_admin">ผู้ดูแลระบบ / DPO</option>
+              </select>
               <button
                 type="button"
                 onClick={(e) => {
@@ -547,23 +606,8 @@ export function LayoutShell() {
                     </div>
                   )}
 
-                  {/* Demo Role Switcher (always visible for testing RBAC) */}
-                  <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-sky-50/70 px-2.5 py-1.5">
-                    <Shield className="h-3.5 w-3.5 shrink-0 text-[#003B73]" />
-                    <select
-                      id="demo-role-switcher"
-                      value={role}
-                      onChange={(e) => handleRoleChange(e.target.value as UserRole)}
-                      aria-label="Demo Role Switcher"
-                      className="bg-transparent text-xs font-semibold text-[#003B73] outline-none"
-                    >
-                      <option value="executive">ผู้บริหาร (Executive)</option>
-                      <option value="opd_staff">หัวหน้าแผนก (OPD Staff)</option>
-                      <option value="physician">แพทย์ (Physician)</option>
-                      <option value="nurse_pharmacist">พยาบาล / เภสัชกร</option>
-                      <option value="it_admin">ผู้ดูแลระบบ / DPO</option>
-                    </select>
-                  </div>
+                  {/* Other Settings Drawer Button */}
+                  <OtherSettingsControl />
                 </div>
               );
             })()}

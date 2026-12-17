@@ -1,33 +1,17 @@
-import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Clock, Lock, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Clock, ShieldAlert } from 'lucide-react';
 import { usePortal } from '../context/PortalContext';
 import type { UserRole } from '../types/portal';
 import { R9_LOGO_DATA_URI } from '../assets/r9Logo';
-import { HEALTH_ID_LOGO, THAID_LOGO } from '../assets/ssoLogos';
+import { HEALTH_ID_LOGO } from '../assets/ssoLogos';
 import { LOGIN_BG_DATA_URI } from '../assets/loginBg';
 
 export function LoginPage() {
   const { loginAsRole, pendingApplicant, clearPendingApplicant } = usePortal();
   const navigate = useNavigate();
 
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
-
   const handleLogin = (role: UserRole) => {
     loginAsRole(role);
-    navigate('/dashboard');
-  };
-
-  const handleAdSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!username.trim() || !password.trim()) {
-      setErrorMsg('กรุณากรอกชื่อผู้ใช้งานและรหัสผ่านบัญชีโรงพยาบาล (Hospital AD)');
-      return;
-    }
-    setErrorMsg('');
-    loginAsRole('it_admin');
     navigate('/dashboard');
   };
 
@@ -43,7 +27,7 @@ export function LoginPage() {
       />
 
       {/* Main Split Card */}
-      <div className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-3xl border border-white/80 bg-white shadow-[0_20px_60px_rgba(15,23,42,0.08)] lg:min-h-[540px] lg:grid-cols-12">
+      <div className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-3xl border border-white/80 bg-white shadow-[0_20px_60px_rgba(15,23,42,0.08)] lg:min-h-[500px] lg:grid-cols-12">
         {/* Left Brand Panel */}
         <div className="flex flex-col bg-[#F1F9F8] p-8 sm:p-10 lg:col-span-6 lg:p-12">
           {/* Logo & Title */}
@@ -75,7 +59,7 @@ export function LoginPage() {
           </div>
         </div>
 
-        {/* Right Authentication Form Panel */}
+        {/* Right Authentication Panel */}
         <div className="flex flex-col justify-center bg-white p-8 sm:p-10 lg:col-span-6 lg:p-12">
           {pendingApplicant ? (
             <div className="space-y-5">
@@ -158,89 +142,26 @@ export function LoginPage() {
             </div>
           ) : (
             <div>
-              <h2 className="mb-8 text-xl font-bold tracking-tight text-slate-900 sm:text-[22px]">
+              <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-[22px]">
                 เข้าสู่ระบบบริหารคิวและเชื่อมโยงข้อมูล
               </h2>
+              <p className="mt-2 mb-7 text-sm leading-relaxed text-slate-500">
+                ยืนยันตัวตนบุคลากรทางการแพทย์และผู้บริหารผ่าน MOPH Provider ID
+                เพื่อเข้าใช้งานระบบอย่างปลอดภัยตามมาตรฐาน PDPA
+              </p>
 
-              {/* Primary SSO Buttons */}
-              <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={() => handleLogin('executive')}
-                  className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#00856A] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#006f58]"
-                >
-                  <img
-                    src={HEALTH_ID_LOGO}
-                    alt="Health ID"
-                    className="h-6 w-6 shrink-0 rounded-md object-cover ring-1 ring-white/25"
-                  />
-                  <span>เข้าสู่ระบบด้วย MOPH Provider ID</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleLogin('opd_staff')}
-                  className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-[#003B73] shadow-2xs transition hover:border-slate-300 hover:bg-slate-50"
-                >
-                  <img
-                    src={THAID_LOGO}
-                    alt="ThaID"
-                    className="h-6 w-6 shrink-0 rounded-md object-cover ring-1 ring-slate-200"
-                  />
-                  <span>เข้าสู่ระบบด้วย ThaID</span>
-                </button>
-              </div>
-
-              {/* Divider */}
-              <div className="my-6 flex items-center gap-3">
-                <div className="h-px flex-1 bg-slate-200" />
-                <span className="text-[11px] font-medium text-slate-400">หรือ</span>
-                <div className="h-px flex-1 bg-slate-200" />
-              </div>
-
-              {/* Direct Hospital AD Login Form */}
-              <form onSubmit={handleAdSubmit} className="space-y-3.5">
-                <div>
-                  <label
-                    htmlFor="login-username"
-                    className="mb-1.5 block text-xs font-medium text-slate-700"
-                  >
-                    ชื่อผู้ใช้งาน (Username / รหัสพนักงาน)
-                  </label>
-                  <input
-                    id="login-username"
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="เช่น it.admin@maharat.moph.go.th"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#00856A] focus:bg-white focus:ring-2 focus:ring-[#00856A]/15"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="login-password"
-                    className="mb-1.5 block text-xs font-medium text-slate-700"
-                  >
-                    รหัสผ่าน (Password)
-                  </label>
-                  <input
-                    id="login-password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#00856A] focus:bg-white focus:ring-2 focus:ring-[#00856A]/15"
-                  />
-                </div>
-                {errorMsg && <p className="text-xs font-medium text-[#EF4444]">{errorMsg}</p>}
-                <button
-                  type="submit"
-                  className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-[#003B73] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#002850]"
-                >
-                  <Lock className="h-4 w-4" />
-                  เข้าสู่ระบบ (Hospital AD)
-                </button>
-              </form>
+              <button
+                type="button"
+                onClick={() => handleLogin('executive')}
+                className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#00856A] px-4 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#006f58]"
+              >
+                <img
+                  src={HEALTH_ID_LOGO}
+                  alt="Health ID"
+                  className="h-6 w-6 shrink-0 rounded-md object-cover ring-1 ring-white/25"
+                />
+                <span>MOPH Provider ID</span>
+              </button>
             </div>
           )}
         </div>

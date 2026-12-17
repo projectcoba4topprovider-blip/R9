@@ -25,6 +25,7 @@ const ACCESS_FILTER_OPTIONS: ('ทั้งหมด' | AuditAccessBadge)[] = [
   'e-Referral',
   'Break-Glass',
   'Sensitive Unlock',
+  'Critical Value Read-Back',
   'Role & Access Update',
 ];
 
@@ -101,6 +102,13 @@ export function CrossLabAuditLogPage() {
           <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#003B73]">
             <ShieldCheck className="h-3 w-3" />
             Role &amp; Access Update
+          </span>
+        );
+      case 'Critical Value Read-Back':
+        return (
+          <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#EF4444]">
+            <CheckCircle2 className="h-3 w-3" />
+            Critical Value Read-Back
           </span>
         );
     }
